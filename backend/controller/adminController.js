@@ -320,68 +320,26 @@ const changePassword=async(req,res)=>{
     }
 }
 
-// const checkAuth=(req,res)=>{
-//     const token=req.cookies.token;
-//     console.log("Token generated:", token);
-// console.log("Cookie set");
+const checkAuth=(req,res)=>{
+    const token=req.cookies.token;
+    console.log("Token generated:", token);
+console.log("Cookie set");
     
-
-//     if (!token) {
-//     return res.status(200).json({
-//         message: "No user"
-//     });
-// }
-//     const decoded=jwt.verify(token,process.env.JWT_SECRET)
-//     // console.log("decoded",decoded)
-  
-//     if(!decoded){
-//      return  res.status(401).send({message:"access denied"})
-//     }
-    
-//    return res.send({decoded:decoded,status:true})
-// }
-
-const checkAuth = async (req, res) => {
-  try {
-    const token = req.cookies.token;
 
     if (!token) {
-      return res.status(200).json({
-        message: "No user",
-        user: null
-      });
-    }
-
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-    const user = await User.findById(decoded.id)
-      .select("-password")
-      .populate("role", "name");
-
-    if (!user) {
-      return res.status(404).json({
-        message: "User not found"
-      });
-    }
-
     return res.status(200).json({
-      status: true,
-      user: {
-        id: user._id,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        email: user.email,
-        phone: user.phone,
-        role: user.role?.name || ""
-      }
+        message: "No user"
     });
-
-  } catch (error) {
-    return res.status(401).json({
-      message: "Invalid or expired token"
-    });
-  }
-};
+}
+    const decoded=jwt.verify(token,process.env.JWT_SECRET)
+    // console.log("decoded",decoded)
+  
+    if(!decoded){
+     return  res.status(401).send({message:"access denied"})
+    }
+    
+   return res.send({decoded:decoded,status:true})
+}
 
 const logout = (req, res) => {
   res.clearCookie("token", {
