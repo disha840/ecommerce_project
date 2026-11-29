@@ -172,4 +172,50 @@ const changeBrandStatus = async (req, res) => {
   }
 };
 
-module.exports = { createBrand ,showBrand,deleteBrand,viewBrand,changeBrandStatus};
+const SearchBrand = async (req, res) => {
+  try {
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 5));
+    const skip = (page - 1) * limit;
+
+    const search = req.query.search || "";
+
+    const filter = {
+      name: {
+        $regex: search,
+        $options: "i"
+      }
+    };
+
+    const [brand, totalBrands] = await Promise.all([
+      Brand.find(filter)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit),
+
+      Brand.countDocuments(filter)
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      brand,
+      pagination: {
+        totalBrands,
+        totalPages: Math.ceil(totalBrands / limit),
+        currentPage: page,
+        limit
+      },
+      message: "Brands searched successfully"
+    });
+
+  } catch (error) {
+    console.log("Search brand error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to search brands"
+    });
+  }
+};
+
+module.exports = { createBrand ,showBrand,deleteBrand,viewBrand,changeBrandStatus,SearchBrand};

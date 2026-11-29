@@ -9,7 +9,8 @@ const {
     showBrand,
     deleteBrand,
     viewBrand,
-    changeBrandStatus
+    changeBrandStatus,
+    SearchBrand
 } = require("../controller/brandController");
 
 router.post(
@@ -25,6 +26,8 @@ router.get(
     checkPermission("brand", "read"),
     showBrand
 );
+router.get("/search-brand", auth,
+    checkPermission("brand", "read"), SearchBrand);
 
 router.get(
     "/viewbrand/:id",
