@@ -12,6 +12,8 @@ import {
   FiEye,
   FiEdit2,
   FiTrash2,
+  FiChevronLeft,
+  FiChevronRight,
 } from "react-icons/fi";
 import { toast } from "react-toastify";
 
@@ -32,6 +34,14 @@ function ProductVariant() {
   const [selectedVariant, setSelectedVariant] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
 
+  // PAGINATION STATES
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalVariants, setTotalVariants] = useState(0);
+
+  const limit = 5;
+
+  // PAGE ACCESS
   if (
     !permissions.some((permission) =>
       permission.includes("product-variant")
@@ -40,14 +50,30 @@ function ProductVariant() {
     return <Navigate to="/admin/dashboard" replace />;
   }
 
-  // Get Product Variants
-  const getProductVariants = async () => {
+  // GET PRODUCT VARIANTS WITH PAGINATION
+  const getProductVariants = async (page = 1) => {
     try {
       const response = await api.get(
-        "/productvariant/getproductvariants"
+        `/productvariant/getproductvariants?page=${page}&limit=${limit}`
       );
 
-      setVariants(response.data.variants);
+      const variantList = response.data.variants || [];
+      const pagination = response.data.pagination || {};
+
+      const total = pagination.totalVariants ?? variantList.length;
+      const pages = Math.max(1, pagination.totalPages || 1);
+
+      // If current page becomes empty after deleting the last variant
+      if (page > pages && total > 0) {
+        await getProductVariants(pages);
+        return;
+      }
+
+      setVariants(variantList);
+      setTotalVariants(total);
+      setTotalPages(pages);
+      setCurrentPage(Math.min(page, pages));
+
     } catch (error) {
       console.log(error);
       toast.error("Failed to fetch product variants");
@@ -55,8 +81,21 @@ function ProductVariant() {
   };
 
   useEffect(() => {
-    getProductVariants();
+    getProductVariants(1);
   }, []);
+
+  // PAGINATION HANDLERS
+  const handlePreviousPage = () => {
+    if (currentPage > 1) {
+      getProductVariants(currentPage - 1);
+    }
+  };
+
+  const handleNextPage = () => {
+    if (currentPage < totalPages) {
+      getProductVariants(currentPage + 1);
+    }
+  };
 
   // Add Variant
   function handleAdd() {
@@ -74,7 +113,7 @@ function ProductVariant() {
   function handleClose() {
     setShowModal(false);
     setSelectedVariant(null);
-    getProductVariants();
+    getProductVariants(currentPage);
   }
 
   // Change Variant Status
@@ -86,7 +125,7 @@ function ProductVariant() {
 
       toast.success(response.data.message);
 
-      await getProductVariants();
+      await getProductVariants(currentPage);
     } catch (error) {
       console.log("Status change error:", error);
 
@@ -97,9 +136,9 @@ function ProductVariant() {
     }
   };
 
-  // Search Variants
+  // Search Variants (CURRENT PAGE)
   const filteredVariants = variants.filter((variant) => {
-    const search = searchQuery.toLowerCase();
+    const search = searchQuery.toLowerCase().trim();
 
     return (
       variant.name?.toLowerCase().includes(search) ||
@@ -107,6 +146,17 @@ function ProductVariant() {
       variant.sku?.toLowerCase().includes(search)
     );
   });
+
+  // Statistics
+  const activeVariants = variants.filter(
+    (variant) => variant.status === "ACTIVE"
+  ).length;
+
+  const totalSellingPrice = variants.reduce(
+    (total, variant) =>
+      total + Number(variant.sellingPrice || 0),
+    0
+  );
 
   return (
     <div className="min-h-screen bg-[#F0FAFC] p-6 text-[#102A43]">
@@ -127,7 +177,11 @@ function ProductVariant() {
             setShowDelete(false);
             setDeleteId(null);
           }}
-          onDeleted={getProductVariants}
+          onDeleted={() => {
+            setShowDelete(false);
+            setDeleteId(null);
+            getProductVariants(currentPage);
+          }}
         />
       )}
 
@@ -154,7 +208,7 @@ function ProductVariant() {
               </p>
 
               <h2 className="mt-2 text-2xl font-bold text-[#102A43]">
-                {variants.length}
+                {totalVariants}
               </h2>
             </div>
 
@@ -173,11 +227,7 @@ function ProductVariant() {
               </p>
 
               <h2 className="mt-2 text-2xl font-bold text-[#087F95]">
-                {
-                  variants.filter(
-                    (variant) => variant.status === "ACTIVE"
-                  ).length
-                }
+                {activeVariants}
               </h2>
             </div>
 
@@ -196,12 +246,7 @@ function ProductVariant() {
               </p>
 
               <h2 className="mt-2 text-2xl font-bold text-[#102A43]">
-                ₹
-                {variants.reduce(
-                  (total, variant) =>
-                    total + Number(variant.sellingPrice || 0),
-                  0
-                )}
+                ₹{totalSellingPrice}
               </h2>
             </div>
 
@@ -253,7 +298,7 @@ function ProductVariant() {
           </h2>
 
           <p className="mt-1 text-xs text-[#627D98]">
-            Product variant details and pricing
+            {filteredVariants.length} variant(s) found on this page
           </p>
         </div>
 
@@ -352,7 +397,7 @@ function ProductVariant() {
                       ₹{variant.sellingPrice}
                     </td>
 
-                    {/* Clickable Status */}
+                    {/* Status */}
                     <td className="whitespace-nowrap px-5 py-4">
                       <button
                         type="button"
@@ -377,7 +422,6 @@ function ProductVariant() {
                     <td className="whitespace-nowrap px-5 py-4">
                       <div className="flex items-center gap-2">
 
-                        {/* View */}
                         {permissions.includes("product-variant:read") && (
                           <button
                             type="button"
@@ -391,7 +435,6 @@ function ProductVariant() {
                           </button>
                         )}
 
-                        {/* Edit */}
                         {permissions.includes("product-variant:update") && (
                           <button
                             type="button"
@@ -403,7 +446,6 @@ function ProductVariant() {
                           </button>
                         )}
 
-                        {/* Delete */}
                         {permissions.includes("product-variant:delete") && (
                           <button
                             type="button"
@@ -427,6 +469,50 @@ function ProductVariant() {
             </tbody>
           </table>
         </div>
+
+        {/* PAGINATION - SAME AS BRAND */}
+        {totalVariants > 0 && (
+          <div className="flex flex-col items-center justify-between gap-3 border-t border-[#D9E8EF] px-5 py-4 sm:flex-row">
+
+            <p className="text-sm text-[#627D98]">
+              Showing{" "}
+              {(currentPage - 1) * limit + 1}
+              {" - "}
+              {Math.min(currentPage * limit, totalVariants)}
+              {" of "}
+              {totalVariants} variants
+            </p>
+
+            <div className="flex items-center gap-3">
+
+              <button
+                type="button"
+                onClick={handlePreviousPage}
+                disabled={currentPage === 1}
+                title="Previous Page"
+                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-[#D9E8EF] bg-white text-[#087F95] transition hover:bg-[#D7F2F6] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <FiChevronLeft size={22} />
+              </button>
+
+              <span className="rounded-lg bg-[#EAF7FA] px-4 py-2 text-sm font-semibold text-[#087F95]">
+                Page {currentPage} of {totalPages}
+              </span>
+
+              <button
+                type="button"
+                onClick={handleNextPage}
+                disabled={currentPage === totalPages}
+                title="Next Page"
+                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-[#D9E8EF] bg-white text-[#087F95] transition hover:bg-[#D7F2F6] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <FiChevronRight size={22} />
+              </button>
+
+            </div>
+          </div>
+        )}
+
       </div>
     </div>
   );
