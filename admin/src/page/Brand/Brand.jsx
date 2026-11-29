@@ -5,6 +5,8 @@ import {
   FiEye,
   FiEdit2,
   FiTrash2,
+  FiChevronLeft,
+  FiChevronRight,
 } from "react-icons/fi";
 import { toast } from "react-toastify";
 import AddBrand from "../../components/Brand/AddBrand";
@@ -27,23 +29,53 @@ const Brand = () => {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // GET ALL BRANDS
-  async function getdata() {
-    try {
-    
+  // PAGINATION STATES
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalBrands, setTotalBrands] = useState(0);
 
-      const response = await api.get("/brands/showbrand");
+  const limit = 5;
+
+  // GET ALL BRANDS WITH PAGINATION
+  async function getdata(page = 1) {
+    try {
+      setLoading(true);
+
+      const response = await api.get(
+        `/brands/showbrand?page=${page}&limit=${limit}`
+      );
+
       setData(response.data.brand || []);
+      setCurrentPage(Number(response.data.currentPage) || page);
+      setTotalPages(Number(response.data.totalPages) || 1);
+      setTotalBrands(Number(response.data.totalBrands) || 0);
 
     } catch (error) {
       console.log(error.response?.data || error.message);
       toast.error("Failed to fetch brands");
-    } 
+    } finally {
+      setLoading(false);
+    }
   }
 
+  // INITIAL FETCH
   useEffect(() => {
-    getdata();
+    getdata(1);
   }, []);
+
+  // PREVIOUS PAGE
+  function handlePreviousPage() {
+    if (currentPage > 1 && !loading) {
+      getdata(currentPage - 1);
+    }
+  }
+
+  // NEXT PAGE
+  function handleNextPage() {
+    if (currentPage < totalPages && !loading) {
+      getdata(currentPage + 1);
+    }
+  }
 
   // CHANGE BRAND STATUS
   async function handleToggleStatus(id) {
@@ -52,7 +84,7 @@ const Brand = () => {
 
       toast.success("Brand status updated successfully");
 
-      await getdata();
+      await getdata(currentPage);
 
     } catch (error) {
       console.log(error.response?.data || error.message);
@@ -88,8 +120,8 @@ const Brand = () => {
 
   return (
     <>
-      {/* ADD BRAND */}
-      {createBrand && permissions.includes("brand:create") && (
+      {/* ADD / EDIT BRAND */}
+      {createBrand && (
         <AddBrand
           onClose={() => {
             setCreateBrand(false);
@@ -109,7 +141,15 @@ const Brand = () => {
             setShowDelete(false);
           }}
           onDeleted={async () => {
-            await getdata();
+            setShowDelete(false);
+            setDeleteId(null);
+
+            const pageToLoad =
+              data.length === 1 && currentPage > 1
+                ? currentPage - 1
+                : currentPage;
+
+            await getdata(pageToLoad);
           }}
         />
       )}
@@ -136,7 +176,7 @@ const Brand = () => {
             </p>
 
             <h2 className="mt-2 text-3xl font-bold text-[#102A43]">
-              {data.length}
+              {totalBrands}
             </h2>
           </div>
 
@@ -213,48 +253,25 @@ const Brand = () => {
 
               <thead className="bg-[#EAF7FA] text-[#102A43]">
                 <tr>
-                  <th className="whitespace-nowrap px-5 py-4">
-                    S.No
-                  </th>
-
-                  <th className="whitespace-nowrap px-5 py-4">
-                    Brand Name
-                  </th>
-
-                  <th className="whitespace-nowrap px-5 py-4">
-                    Description
-                  </th>
-
-                  <th className="whitespace-nowrap px-5 py-4">
-                    Status
-                  </th>
-
-                  <th className="whitespace-nowrap px-5 py-4">
-                    Created At
-                  </th>
-
-                  <th className="whitespace-nowrap px-5 py-4 text-center">
-                    Action
-                  </th>
+                  <th className="whitespace-nowrap px-5 py-4">S.No</th>
+                  <th className="whitespace-nowrap px-5 py-4">Brand Name</th>
+                  <th className="whitespace-nowrap px-5 py-4">Description</th>
+                  <th className="whitespace-nowrap px-5 py-4">Status</th>
+                  <th className="whitespace-nowrap px-5 py-4">Created At</th>
+                  <th className="whitespace-nowrap px-5 py-4 text-center">Action</th>
                 </tr>
               </thead>
 
               <tbody>
                 {loading ? (
                   <tr>
-                    <td
-                      colSpan="6"
-                      className="px-5 py-10 text-center text-[#627D98]"
-                    >
+                    <td colSpan="6" className="px-5 py-10 text-center text-[#627D98]">
                       Loading brands...
                     </td>
                   </tr>
                 ) : filteredData.length === 0 ? (
                   <tr>
-                    <td
-                      colSpan="6"
-                      className="px-5 py-10 text-center text-[#627D98]"
-                    >
+                    <td colSpan="6" className="px-5 py-10 text-center text-[#627D98]">
                       {search
                         ? "No brands found matching your search."
                         : "No brands available."}
@@ -267,7 +284,7 @@ const Brand = () => {
                       className="border-t border-[#EAF2F5] transition hover:bg-[#F4FBFC]"
                     >
                       <td className="whitespace-nowrap px-5 py-5">
-                        {index + 1}
+                        {(currentPage - 1) * limit + index + 1}
                       </td>
 
                       <td className="whitespace-nowrap px-5 py-5 font-medium text-[#102A43]">
@@ -278,9 +295,8 @@ const Brand = () => {
                         {item.description || "—"}
                       </td>
 
-                      {/* STATUS TOGGLE */}
+                      {/* STATUS */}
                       <td className="whitespace-nowrap px-5 py-5">
-
                         {permissions.includes("brand:update") ? (
                           <button
                             type="button"
@@ -290,7 +306,6 @@ const Brand = () => {
                                 ? "bg-green-100 text-green-700 hover:bg-green-200"
                                 : "bg-red-100 text-red-600 hover:bg-red-200"
                             }`}
-                            title="Click to change status"
                           >
                             {item.status}
                           </button>
@@ -305,7 +320,6 @@ const Brand = () => {
                             {item.status}
                           </span>
                         )}
-
                       </td>
 
                       {/* CREATED AT */}
@@ -326,7 +340,6 @@ const Brand = () => {
                       <td className="whitespace-nowrap px-5 py-5">
                         <div className="flex justify-center gap-2">
 
-                          {/* VIEW */}
                           {permissions.includes("brand:read") && (
                             <button
                               type="button"
@@ -338,7 +351,6 @@ const Brand = () => {
                             </button>
                           )}
 
-                          {/* EDIT */}
                           {permissions.includes("brand:update") && (
                             <button
                               type="button"
@@ -353,7 +365,6 @@ const Brand = () => {
                             </button>
                           )}
 
-                          {/* DELETE */}
                           {permissions.includes("brand:delete") && (
                             <button
                               type="button"
@@ -377,6 +388,53 @@ const Brand = () => {
 
             </table>
           </div>
+
+          {/* PAGINATION */}
+          {!loading && totalBrands > 0 && (
+            <div className="flex flex-col items-center justify-between gap-3 border-t border-[#D9E8EF] px-5 py-4 sm:flex-row">
+
+              <p className="text-sm text-[#627D98]">
+                Showing{" "}
+                {(currentPage - 1) * limit + 1}
+                {" - "}
+                {(currentPage - 1) * limit + data.length}
+                {" of "}
+                {totalBrands} brands
+              </p>
+
+              <div className="flex items-center gap-3">
+
+                {/* PREVIOUS BUTTON */}
+                <button
+                  type="button"
+                  onClick={handlePreviousPage}
+                  disabled={currentPage === 1 || loading}
+                  title="Previous Page"
+                  className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-[#D9E8EF] bg-white text-[#087F95] transition hover:bg-[#D7F2F6] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <FiChevronLeft size={22} />
+                </button>
+
+                {/* CURRENT PAGE */}
+                <span className="rounded-lg bg-[#EAF7FA] px-4 py-2 text-sm font-semibold text-[#087F95]">
+                  Page {currentPage} of {totalPages}
+                </span>
+
+                {/* NEXT BUTTON */}
+                <button
+                  type="button"
+                  onClick={handleNextPage}
+                  disabled={currentPage === totalPages || loading}
+                  title="Next Page"
+                  className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-[#D9E8EF] bg-white text-[#087F95] transition hover:bg-[#D7F2F6] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <FiChevronRight size={22} />
+                </button>
+
+              </div>
+            </div>
+          )}
+
         </div>
       </div>
     </>
