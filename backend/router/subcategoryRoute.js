@@ -10,7 +10,8 @@ const {
   viewSubCategory,
   deleteSubCategory,
   ShowSubCategoryByCategory,
-  changeSubcategoryStatus
+  changeSubcategoryStatus,
+  searchSubcategory
 } = require("../controller/subCatController");
 
 const router = express.Router();
@@ -64,4 +65,8 @@ router.patch(
    checkPermission("subcategories", "update"),
   changeSubcategoryStatus
 );
+router.get("/search-subcategory",auth,
+  checkPermission("subcategories", "read"), searchSubcategory);
+
+  
 module.exports = router;
