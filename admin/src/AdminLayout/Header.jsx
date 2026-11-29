@@ -1,5 +1,6 @@
 
-import React, { useState } from "react";
+
+import React, { useState, useEffect, useRef } from "react";
 import {
   ShoppingBag,
   Bell,
@@ -9,15 +10,33 @@ import {
   Shield
 } from "lucide-react";
 import { useSelector } from "react-redux";
-import { useNavigate } from "react-router-dom";
 
 const Header = () => {
   const [showProfile, setShowProfile] = useState(false);
 
+  const profileRef = useRef(null);
+
   const user = useSelector((state) => state.auth.user);
-  const navigate = useNavigate();
 
   const fullName = `${user?.firstName || ""} ${user?.lastName || ""}`.trim();
+
+  // Close popup when clicking outside
+  useEffect(() => {
+    const handleOutsideClick = (event) => {
+      if (
+        profileRef.current &&
+        !profileRef.current.contains(event.target)
+      ) {
+        setShowProfile(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleOutsideClick);
+
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+    };
+  }, []);
 
   return (
     <header className="flex items-center justify-between gap-4 border-b border-[#D9E8EF] bg-white px-4 py-3 text-[#102A43] shadow-sm sm:px-6">
@@ -52,16 +71,18 @@ const Header = () => {
         </button>
 
         {/* Profile */}
-        <div className="relative">
+        <div className="relative" ref={profileRef}>
+
           <button
             type="button"
-            onClick={() => setShowProfile(!showProfile)}
+            onClick={() => setShowProfile((prev) => !prev)}
             className="flex items-center gap-2 rounded-xl p-1.5 transition-colors hover:bg-[#F0FAFC] sm:gap-3"
           >
             <div className="hidden text-right sm:block">
               <p className="text-sm font-semibold text-[#102A43]">
                 {fullName || "User"}
               </p>
+
               <p className="text-xs text-[#627D98] capitalize">
                 {user?.role?.replaceAll("_", " ") || "Admin"}
               </p>
@@ -81,52 +102,81 @@ const Header = () => {
 
           {/* Profile Popup */}
           {showProfile && (
-            <div className="absolute right-0 top-14 z-50 w-72 overflow-hidden rounded-xl border border-[#D9E8EF] bg-white shadow-lg">
+            <div className="absolute right-0 top-14 z-50 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-[#D9E8EF] bg-white shadow-xl">
 
-              <div className="bg-[#102A43] p-5 text-center">
-                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-white text-xl font-bold text-[#087F95]">
+              {/* Profile Header */}
+              <div className="bg-[#102A43] p-6 text-center">
+
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border-4 border-white/20 bg-white text-2xl font-bold text-[#087F95]">
                   {fullName ? fullName.charAt(0).toUpperCase() : "U"}
                 </div>
 
-                <h3 className="mt-2 font-semibold text-white">
+                <h3 className="mt-3 text-lg font-semibold text-white">
                   {fullName || "User"}
                 </h3>
 
-                <p className="text-xs text-cyan-100">
-                  {user?.email || "Email not available"}
+                <p className="mt-1 text-sm text-cyan-100">
+                  {user?.role?.replaceAll("_", " ") || "No role assigned"}
                 </p>
+
               </div>
 
-              <div className="space-y-3 p-4">
-                <div className="flex items-center gap-3 text-sm text-[#486581]">
-                  <Mail size={17} className="text-[#087F95]" />
-                  <span className="break-all">{user?.email || "No email"}</span>
+              {/* Profile Details */}
+              <div className="space-y-4 p-5">
+
+                <div>
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#829AB1]">
+                    Personal Information
+                  </p>
                 </div>
 
-                <div className="flex items-center gap-3 text-sm text-[#486581]">
-                  <Shield size={17} className="text-[#087F95]" />
-                  <span className="capitalize">
-                    {user?.role?.replaceAll("_", " ") || "No role"}
-                  </span>
-                </div>
-
-                <div className="border-t border-[#D9E8EF] pt-3">
-                  <button
-                    onClick={() => {
-                      setShowProfile(false);
-                      navigate("/profile");
-                    }}
-                    className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-[#087F95] transition-colors hover:bg-[#F0FAFC]"
-                  >
+                {/* Name */}
+                <div className="flex items-start gap-3">
+                  <div className="rounded-lg bg-[#F0FAFC] p-2 text-[#087F95]">
                     <User size={18} />
-                    View Profile
-                  </button>
+                  </div>
+
+                  <div>
+                    <p className="text-xs text-[#829AB1]">Full Name</p>
+                    <p className="text-sm font-semibold text-[#102A43]">
+                      {fullName || "Not available"}
+                    </p>
+                  </div>
                 </div>
+
+                {/* Email */}
+                <div className="flex items-start gap-3">
+                  <div className="rounded-lg bg-[#F0FAFC] p-2 text-[#087F95]">
+                    <Mail size={18} />
+                  </div>
+
+                  <div className="min-w-0">
+                    <p className="text-xs text-[#829AB1]">Email Address</p>
+                    <p className="break-all text-sm font-semibold text-[#102A43]">
+                      {user?.email || "Not available"}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Role */}
+                <div className="flex items-start gap-3">
+                  <div className="rounded-lg bg-[#F0FAFC] p-2 text-[#087F95]">
+                    <Shield size={18} />
+                  </div>
+
+                  <div>
+                    <p className="text-xs text-[#829AB1]">Role</p>
+                    <span className="mt-1 inline-block rounded-lg bg-[#D7F2F6] px-3 py-1 text-sm font-semibold capitalize text-[#087F95]">
+                      {user?.role?.replaceAll("_", " ") || "Not assigned"}
+                    </span>
+                  </div>
+                </div>
+
               </div>
             </div>
           )}
-        </div>
 
+        </div>
       </div>
     </header>
   );
