@@ -87,6 +87,8 @@ const Login = () => {
 
     try {
       setLoading(true);
+      console.log("API URL:", import.meta.env.VITE_API_URL);
+console.log("BASE URL:", api.defaults.baseURL);
 
       const response = await api.post(
         "/admin/login",
@@ -96,6 +98,8 @@ const Login = () => {
         }
       );
 
+      console.log("API URL:", import.meta.env.VITE_API_URL);
+console.log("BASE URL:", api.defaults.baseURL);
       dispatch(setUser(response.data.user));
 
       toast.success(response.data.message || "Login successful!");

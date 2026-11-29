@@ -36,15 +36,16 @@ const Subcategory = () => {
   const [totalPages, setTotalPages] = useState(1);
   const [totalSubcategories, setTotalSubcategories] = useState(0);
 
-  // GET SUBCATEGORIES WITH PAGINATION
-  async function getdata(pageNumber = page) {
+  // GET SUBCATEGORIES WITH SEARCH + PAGINATION
+  async function getdata(pageNumber = page, searchText = search) {
     try {
       const response = await api.get(
-        "/subcategory/showsubcategories",
+        "/subcategory/search-subcategory",
         {
           params: {
             page: pageNumber,
             limit: limit,
+            q: searchText,
           },
         }
       );
@@ -69,21 +70,26 @@ const Subcategory = () => {
     }
   }
 
+  // INITIAL LOAD + SEARCH
   useEffect(() => {
-    getdata(1);
-  }, []);
+    const timer = setTimeout(() => {
+      getdata(1, search);
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [search]);
 
   // PREVIOUS PAGE
   function handlePrevious() {
     if (page > 1) {
-      getdata(page - 1);
+      getdata(page - 1, search);
     }
   }
 
   // NEXT PAGE
   function handleNext() {
     if (page < totalPages) {
-      getdata(page + 1);
+      getdata(page + 1, search);
     }
   }
 
@@ -91,16 +97,11 @@ const Subcategory = () => {
   async function handleToggleStatus(id) {
     try {
       await api.patch(`/subcategory/change-status/${id}`);
-      getdata(page);
+      getdata(page, search);
     } catch (error) {
       console.log(error.response?.data || error.message);
     }
   }
-
-  // SEARCH SUBCATEGORIES
-  const filteredData = data.filter((item) =>
-    item.name?.toLowerCase().includes(search.toLowerCase())
-  );
 
   // VIEW SUBCATEGORY
   function viewHandler(id) {
@@ -120,7 +121,7 @@ const Subcategory = () => {
 
     setDeleting(false);
     setDeleteId(null);
-    getdata(nextPage);
+    getdata(nextPage, search);
   }
 
   // PAGE ACCESS
@@ -139,7 +140,7 @@ const Subcategory = () => {
       {showModal && (
         <AddSubcategory
           onClose={() => setShowModal(false)}
-          getdata={() => getdata(page)}
+          getdata={() => getdata(page, search)}
         />
       )}
 
@@ -159,7 +160,7 @@ const Subcategory = () => {
       {edit && (
         <AddSubcategory
           onClose={closeEditModal}
-          getdata={() => getdata(page)}
+          getdata={() => getdata(page, search)}
           editData={editData}
         />
       )}
@@ -300,7 +301,7 @@ const Subcategory = () => {
             </thead>
 
             <tbody>
-              {filteredData.length === 0 ? (
+              {data.length === 0 ? (
                 <tr>
                   <td
                     colSpan="7"
@@ -312,7 +313,7 @@ const Subcategory = () => {
                   </td>
                 </tr>
               ) : (
-                filteredData.map((item, index) => (
+                data.map((item, index) => (
                   <tr
                     key={item._id}
                     className="border-t border-[#EAF2F5] transition hover:bg-[#F4FBFC]"
