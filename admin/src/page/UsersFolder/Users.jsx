@@ -1,486 +1,512 @@
 
 
-import React, { useEffect, useState } from "react";
+
+import { useEffect, useState } from "react";
 import api from "../../api";
-import CreateUserForm from "../../components/users/CreateUserForm";
-import { useNavigate, Navigate } from "react-router-dom";
-import DeleteUserModal from "../../components/users/DeleteUserModel";
-import { useSelector } from "react-redux";
 import {
-  FiUsers,
-  FiUserCheck,
-  FiUserX,
   FiSearch,
   FiPlus,
   FiEye,
   FiEdit2,
   FiTrash2,
-  FiMail,
-  FiPhone,
-  FiShield,
-  FiArrowUpRight,
   FiChevronLeft,
   FiChevronRight,
 } from "react-icons/fi";
+import AddSubcategory from "../../components/Subcategory/AddSubcategory";
+import { useNavigate, Navigate } from "react-router-dom";
+import DeleteSubcategoryModal from "../../components/Subcategory/DeleteSubCategory";
+import { useSelector } from "react-redux";
 
-const User = () => {
-  const user = useSelector((state) => state.auth.user);
-
-  const [permissions, setPermissions] = useState([]);
-
-  const [showModal, setShowModal] = useState(false);
-  const [deleteuser, setDelete] = useState(false);
-  const [deleteid, setDeleteid] = useState(null);
-
-  const [allusers, setAllUsers] = useState([]);
-  const [search, setSearch] = useState("");
-  const [editUser, setEditUser] = useState(null);
-
-  const [currentPage, setCurrentPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [totalUsers, setTotalUsers] = useState(0);
-
+const Subcategory = () => {
   const navigate = useNavigate();
 
-  async function showAllUsers(page = currentPage, searchValue = search) {
+  const user = useSelector((state) => state.auth.user);
+  const permissions = user?.permissions || [];
+
+  const [showModal, setShowModal] = useState(false);
+  const [data, setData] = useState([]);
+  const [search, setSearch] = useState("");
+  const [error, setError] = useState("");
+  const [edit, setshowEdit] = useState(false);
+  const [editData, setEditData] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteId, setDeleteId] = useState(null);
+
+  // PAGINATION STATES
+  const [page, setPage] = useState(1);
+  const [limit] = useState(5);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalSubcategories, setTotalSubcategories] = useState(0);
+
+  // GET SUBCATEGORIES
+  async function getdata(pageNumber = page, searchValue = search) {
     try {
       let response;
 
+      // SEARCH API
       if (searchValue.trim()) {
         response = await api.get(
-          `/api/searched?search=${encodeURIComponent(searchValue)}&page=${page}`
+          "/subcategory/search-subcategory",
+          {
+            params: {
+              search: searchValue,
+              page: pageNumber,
+              limit: limit,
+            },
+          }
         );
-      } else {
-        response = await api.get(`/api/allusers?page=${page}`);
+      } 
+      // NORMAL API
+      else {
+        response = await api.get(
+          "/subcategory/showsubcategories",
+          {
+            params: {
+              page: pageNumber,
+              limit: limit,
+            },
+          }
+        );
       }
 
-      const data = response.data;
+      const subcategories = response.data.subcategory || [];
 
-      // Agar last page se user delete ho jaye
-      if (data.totalPages > 0 && page > data.totalPages) {
-        showAllUsers(data.totalPages, searchValue);
+      const pagination = response.data.pagination;
+
+      // LAST PAGE CHECK
+      if (pagination?.totalPages > 0 && pageNumber > pagination.totalPages) {
+        getdata(pagination.totalPages, searchValue);
         return;
       }
 
-      setAllUsers(data.users);
-      setCurrentPage(data.currentPage);
-      setTotalPages(data.totalPages);
-      setTotalUsers(data.totalUsers);
+      setData(subcategories);
+
+      setTotalSubcategories(
+        pagination?.totalSubcategories || 0
+      );
+
+      setTotalPages(
+        pagination?.totalPages || 1
+      );
+
+      setPage(pageNumber);
+      setError("");
+
     } catch (error) {
-      console.log(error);
+      console.log(error.response?.data || error.message);
+      setError("Failed to load subcategories");
     }
   }
 
-  // Search aur pagination
+  // SEARCH + PAGINATION API CALL
   useEffect(() => {
     const timer = setTimeout(() => {
-      showAllUsers(currentPage, search);
+      getdata(page, search);
     }, 400);
 
     return () => clearTimeout(timer);
-  }, [search, currentPage]);
+  }, [search, page]);
 
-  function handleView(id) {
-    navigate(`/admin/view/${id}`);
+  // SEARCH HANDLER
+  function handleSearch(e) {
+    setSearch(e.target.value);
+    setPage(1);
   }
 
-  function handleSearch(event) {
-    setSearch(event.target.value);
-    setCurrentPage(1);
+  // PREVIOUS PAGE
+  function handlePrevious() {
+    if (page > 1) {
+      setPage((prev) => prev - 1);
+    }
   }
 
- const handleStatusChange = async (id) => {
-  try {
-    await api.patch(`/api/toggle-status/${id}`);
-    showAllUsers();
-  } catch (error) {
-    console.log(error.message);
+  // NEXT PAGE
+  function handleNext() {
+    if (page < totalPages) {
+      setPage((prev) => prev + 1);
+    }
   }
-};
 
-  useEffect(() => {
-    setPermissions(user?.permissions || []);
-  }, [user]);
+  // CHANGE SUBCATEGORY STATUS
+  async function handleToggleStatus(id) {
+    try {
+      await api.patch(`/subcategory/change-status/${id}`);
+      getdata(page, search);
+    } catch (error) {
+      console.log(error.response?.data || error.message);
+    }
+  }
 
-  if (!user?.permissions?.some((permission) => permission.includes("user"))) {
+  // VIEW SUBCATEGORY
+  function viewHandler(id) {
+    navigate(`/admin/viewsubcategory/${id}`);
+  }
+
+  // CLOSE EDIT MODAL
+  function closeEditModal() {
+    setshowEdit(false);
+    setEditData(null);
+  }
+
+  // REFRESH AFTER DELETE
+  function handleDeleted() {
+    const nextPage =
+      data.length === 1 && page > 1 ? page - 1 : page;
+
+    setDeleting(false);
+    setDeleteId(null);
+    getdata(nextPage, search);
+  }
+
+  // PAGE ACCESS
+  if (
+    !user?.permissions?.some((permission) =>
+      permission.includes("subcategories")
+    )
+  ) {
     return <Navigate to="/admin/dashboard" replace />;
   }
 
   return (
-    <div className="w-full space-y-7">
+    <div className="min-h-screen bg-[#F0FAFC] p-4 text-[#102A43] sm:p-6">
 
-      {/* Page Heading */}
-      <div>
-        <p className="mb-2 text-sm font-semibold uppercase tracking-wider text-[#087F95]">
-          Administration
-        </p>
+      {/* ADD SUBCATEGORY MODAL */}
+      {showModal && (
+        <AddSubcategory
+          onClose={() => setShowModal(false)}
+          getdata={() => getdata(page, search)}
+        />
+      )}
 
-        <h1 className="text-2xl font-bold text-[#102A43] sm:text-3xl">
-          User Management
+      {/* DELETE SUBCATEGORY MODAL */}
+      {deleting && (
+        <DeleteSubcategoryModal
+          onClose={() => {
+            setDeleting(false);
+            setDeleteId(null);
+          }}
+          subId={deleteId}
+          onDeleted={handleDeleted}
+        />
+      )}
+
+      {/* EDIT SUBCATEGORY MODAL */}
+      {edit && (
+        <AddSubcategory
+          onClose={closeEditModal}
+          getdata={() => getdata(page, search)}
+          editData={editData}
+        />
+      )}
+
+      {/* HEADER */}
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold text-[#102A43]">
+          Subcategories
         </h1>
 
-        <p className="mt-2 text-sm text-[#627D98]">
-          Manage your users, their roles and account status.
+        <p className="mt-1 text-sm text-[#627D98]">
+          Manage all your product subcategories
         </p>
       </div>
 
-      {/* User Statistics */}
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+      {/* STATISTICS */}
+      <div className="mb-6 grid grid-cols-1 gap-5 sm:grid-cols-3">
 
-        {/* Total Users */}
-        <div className="group rounded-2xl border border-[#D9E8EF] bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-lg sm:p-6">
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="text-sm font-medium text-[#627D98]">
-                Total Users
-              </p>
+        <div className="rounded-2xl border border-[#D9E8EF] bg-white p-5 shadow-sm">
+          <p className="text-sm text-[#627D98]">
+            Total Subcategories
+          </p>
 
-              <h2 className="mt-3 text-3xl font-bold text-[#102A43]">
-                {totalUsers}
-              </h2>
-            </div>
-
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#D7F2F6] text-[#087F95]">
-              <FiUsers size={23} />
-            </div>
-          </div>
-
-          <div className="mt-5 flex items-center gap-2 border-t border-[#D9E8EF] pt-4">
-            <FiArrowUpRight className="text-[#087F95]" size={17} />
-            <p className="text-xs text-[#627D98]">
-              All registered users
-            </p>
-          </div>
+          <h2 className="mt-2 text-3xl font-bold text-[#102A43]">
+            {totalSubcategories}
+          </h2>
         </div>
 
-        {/* Active Users */}
-        <div className="group rounded-2xl border border-[#D9E8EF] bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-lg sm:p-6">
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="text-sm font-medium text-[#627D98]">
-                Active Users (Current Page)
-              </p>
+        <div className="rounded-2xl border border-[#D9E8EF] bg-white p-5 shadow-sm">
+          <p className="text-sm text-[#627D98]">
+            Active (Current Page)
+          </p>
 
-              <h2 className="mt-3 text-3xl font-bold text-[#102A43]">
-                {allusers.filter((user) => user.status === "ACTIVE").length}
-              </h2>
-            </div>
-
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-              <FiUserCheck size={23} />
-            </div>
-          </div>
-
-          <div className="mt-5 flex items-center gap-2 border-t border-[#D9E8EF] pt-4">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            <p className="text-xs text-[#627D98]">
-              Active accounts on this page
-            </p>
-          </div>
+          <h2 className="mt-2 text-3xl font-bold text-green-700">
+            {data.filter(
+              (item) =>
+                item.status?.toLowerCase() === "active"
+            ).length}
+          </h2>
         </div>
 
-        {/* Inactive Users */}
-        <div className="group rounded-2xl border border-[#D9E8EF] bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-lg sm:p-6">
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="text-sm font-medium text-[#627D98]">
-                Inactive Users (Current Page)
-              </p>
+        <div className="rounded-2xl border border-[#D9E8EF] bg-white p-5 shadow-sm">
+          <p className="text-sm text-[#627D98]">
+            Inactive (Current Page)
+          </p>
 
-              <h2 className="mt-3 text-3xl font-bold text-[#102A43]">
-                {allusers.filter((user) => user.status !== "ACTIVE").length}
-              </h2>
-            </div>
-
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
-              <FiUserX size={23} />
-            </div>
-          </div>
-
-          <div className="mt-5 flex items-center gap-2 border-t border-[#D9E8EF] pt-4">
-            <span className="h-2 w-2 rounded-full bg-amber-500" />
-            <p className="text-xs text-[#627D98]">
-              Inactive accounts on this page
-            </p>
-          </div>
+          <h2 className="mt-2 text-3xl font-bold text-red-600">
+            {data.filter(
+              (item) =>
+                item.status?.toLowerCase() !== "active"
+            ).length}
+          </h2>
         </div>
+
       </div>
 
-      {/* Search Section and Create User Button */}
-      <div className="rounded-2xl border border-[#D9E8EF] bg-white p-5 shadow-sm sm:p-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      {/* SEARCH + ADD */}
+      <div className="mb-5 flex flex-col items-stretch justify-between gap-4 rounded-2xl border border-[#D9E8EF] bg-white p-4 shadow-sm sm:flex-row sm:items-center">
 
-          <div className="relative w-full sm:max-w-sm">
-            <FiSearch
-              size={19}
-              className="absolute left-4 top-1/2 -translate-y-1/2 text-[#087F95]"
-            />
+        <div className="relative w-full max-w-md">
+          <FiSearch
+            className="absolute left-4 top-1/2 -translate-y-1/2 text-[#087F95]"
+            size={18}
+          />
 
-            <input
-              type="text"
-              placeholder="Search by name or email..."
-              value={search}
-              onChange={handleSearch}
-              className="w-full rounded-xl border border-[#D9E8EF] bg-[#F8FCFD] py-3 pl-11 pr-4 text-sm text-[#102A43] outline-none transition placeholder:text-[#94A8B8] focus:border-[#087F95] focus:ring-4 focus:ring-[#22B8CF]/10"
-            />
-          </div>
-
-          {permissions.includes("users:create") && (
-            <button
-              onClick={() => {
-                setEditUser(null);
-                setShowModal(true);
-              }}
-              className="flex items-center justify-center gap-2 rounded-xl bg-[#087F95] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#066779]"
-            >
-              <FiPlus size={19} />
-              Create User
-            </button>
-          )}
+          <input
+            type="text"
+            value={search}
+            onChange={handleSearch}
+            placeholder="Search subcategory by name..."
+            className="w-full rounded-xl border border-[#D9E8EF] bg-[#F8FCFD] py-3 pl-11 pr-4 text-sm text-[#102A43] outline-none placeholder:text-[#829AB1] focus:border-[#22B8CF] focus:ring-2 focus:ring-[#D7F2F6]"
+          />
         </div>
+
+        {permissions.includes("subcategories:create") && (
+          <button
+            type="button"
+            onClick={() => setShowModal(true)}
+            className="shrink-0 rounded-xl bg-[#087F95] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#066779]"
+          >
+            <FiPlus className="mr-2 inline" size={16} />
+            Add Subcategory
+          </button>
+        )}
+
       </div>
 
-      {/* Registered Users */}
+      {/* SUBCATEGORY TABLE */}
       <div className="overflow-hidden rounded-2xl border border-[#D9E8EF] bg-white shadow-sm">
 
-        <div className="flex items-center justify-between border-b border-[#D9E8EF] px-5 py-5 sm:px-6">
-          <div>
-            <h2 className="text-lg font-bold text-[#102A43]">
-              Registered Users
-            </h2>
+        <div className="border-b border-[#D9E8EF] p-5">
+          <h2 className="text-lg font-semibold text-[#102A43]">
+            All Subcategories
+          </h2>
 
-            <p className="mt-1 text-sm text-[#627D98]">
-              User details and available actions
-            </p>
-          </div>
-
-          <div className="rounded-xl bg-[#D7F2F6] px-3 py-2 text-sm font-semibold text-[#087F95]">
-            {totalUsers} Users
-          </div>
+          <p className="mt-1 text-sm text-[#627D98]">
+            List of all product subcategories
+          </p>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-max text-left text-sm">
+        {error && (
+          <p className="p-4 text-sm text-red-600">
+            {error}
+          </p>
+        )}
 
-            <thead className="bg-[#F0FAFC]">
-              <tr className="text-xs uppercase tracking-wider text-[#627D98]">
-                <th className="px-6 py-4 font-semibold">User</th>
-                <th className="px-6 py-4 font-semibold">Email</th>
-                <th className="px-6 py-4 font-semibold">Phone</th>
-                <th className="px-6 py-4 font-semibold">Role</th>
-                <th className="px-6 py-4 font-semibold">Status</th>
-                <th className="px-6 py-4 text-center font-semibold">
-                  Actions
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+
+            <thead className="bg-[#EAF7FA] text-[#102A43]">
+              <tr>
+                <th className="whitespace-nowrap px-5 py-4">S.No</th>
+
+                <th className="whitespace-nowrap px-5 py-4">
+                  Subcategory Name
+                </th>
+
+                <th className="whitespace-nowrap px-5 py-4">
+                  Description
+                </th>
+
+                <th className="whitespace-nowrap px-5 py-4">
+                  Parent Category
+                </th>
+
+                <th className="whitespace-nowrap px-5 py-4">
+                  Status
+                </th>
+
+                <th className="whitespace-nowrap px-5 py-4">
+                  Created At
+                </th>
+
+                <th className="whitespace-nowrap px-5 py-4 text-center">
+                  Action
                 </th>
               </tr>
             </thead>
 
             <tbody>
-              {allusers.length > 0 ? (
-                allusers.map((user) => (
+              {data.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan="7"
+                    className="px-5 py-12 text-center text-[#627D98]"
+                  >
+                    {error
+                      ? "Unable to load subcategories"
+                      : "No subcategories to display"}
+                  </td>
+                </tr>
+              ) : (
+                data.map((item, index) => (
                   <tr
-                    key={user._id}
-                    className="border-t border-[#D9E8EF] transition hover:bg-[#F8FCFD]"
+                    key={item._id}
+                    className="border-t border-[#EAF2F5] transition hover:bg-[#F4FBFC]"
                   >
 
-                    {/* User Name */}
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#102A43] text-sm font-bold text-[#8DE3EC]">
-                          {user.firstName?.[0] || "U"}
-                        </div>
-
-                        <div>
-                          <p className="font-semibold text-[#102A43]">
-                            {user.firstName} {user.lastName}
-                          </p>
-
-                          <p className="mt-1 text-xs text-[#627D98]">
-                            Registered user
-                          </p>
-                        </div>
-                      </div>
+                    <td className="whitespace-nowrap px-5 py-5">
+                      {(page - 1) * limit + index + 1}
                     </td>
 
-                    {/* Email */}
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-2 text-[#627D98]">
-                        <FiMail size={15} className="shrink-0 text-[#087F95]" />
-                        {user.email}
-                      </div>
+                    <td className="whitespace-nowrap px-5 py-5 font-medium text-[#102A43]">
+                      {item.name}
                     </td>
 
-                    {/* Phone */}
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-2 text-[#627D98]">
-                        <FiPhone size={15} className="shrink-0 text-[#087F95]" />
-                        {user.phone}
-                      </div>
+                    <td className="px-5 py-5 text-[#627D98]">
+                      {item.description || "-"}
                     </td>
 
-                    {/* Role */}
-                    <td className="px-6 py-4">
-                      <span className="inline-flex items-center gap-2 rounded-lg bg-[#D7F2F6] px-3 py-2 text-xs font-semibold text-[#087F95]">
-                        <FiShield size={14} />
-                        {user.role?.name || "No Role"}
-                      </span>
+                    <td className="whitespace-nowrap px-5 py-5 text-[#102A43]">
+                      {item.parentCategory?.name || "-"}
                     </td>
 
-                    {/* Status */}
-                    <td className="px-6 py-4">
-                      {permissions.includes("users:update") && (
+                    {/* STATUS */}
+                    <td className="whitespace-nowrap px-5 py-5">
+                      {permissions.includes("subcategories:update") ? (
                         <button
-                          onClick={() => handleStatusChange(user._id)}
-                          className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                            user.status === "ACTIVE"
-                              ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                              : "bg-red-50 text-red-600 hover:bg-red-100"
+                          type="button"
+                          onClick={() => handleToggleStatus(item._id)}
+                          className={`rounded-full px-3 py-1.5 text-xs font-semibold cursor-pointer transition ${
+                            item.status === "ACTIVE"
+                              ? "bg-green-100 text-green-700 hover:bg-green-200"
+                              : "bg-red-100 text-red-700 hover:bg-red-200"
+                          }`}
+                          title="Click to change status"
+                        >
+                          {item.status || "-"}
+                        </button>
+                      ) : (
+                        <span
+                          className={`inline-block rounded-full px-3 py-1.5 text-xs font-semibold ${
+                            item.status === "ACTIVE"
+                              ? "bg-green-100 text-green-700"
+                              : "bg-red-100 text-red-700"
                           }`}
                         >
-                          <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-current" />
-                          {user.status}
-                        </button>
+                          {item.status || "-"}
+                        </span>
                       )}
                     </td>
 
-                    {/* Actions */}
-                    <td className="px-6 py-4">
-                      <div className="flex items-center justify-center gap-2">
+                    <td className="whitespace-nowrap px-5 py-5 text-[#627D98]">
+                      {item.createdAt
+                        ? new Date(item.createdAt).toLocaleDateString("en-GB")
+                        : "-"}
+                    </td>
 
-                        {permissions.includes("users:read") && (
+                    <td className="whitespace-nowrap px-5 py-5">
+                      <div className="flex justify-center gap-2">
+
+                        {/* VIEW */}
+                        {permissions.includes("subcategories:read") && (
                           <button
-                            title="View User"
-                            onClick={() => handleView(user._id)}
-                            className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#D7F2F6] text-[#087F95] transition hover:bg-[#B8EAF0]"
+                            type="button"
+                            className="rounded-lg bg-[#D7F2F6] px-3 py-2 text-[#087F95] transition hover:bg-[#BCEAF0]"
+                            title="View"
+                            onClick={() => viewHandler(item._id)}
                           >
                             <FiEye size={17} />
                           </button>
                         )}
 
-                        {permissions.includes("users:update") && (
+                        {/* EDIT */}
+                        {permissions.includes("subcategories:update") && (
                           <button
-                            title="Edit User"
+                            type="button"
+                            className="rounded-lg bg-[#EAF7FA] px-3 py-2 text-[#102A43] transition hover:bg-[#D7F2F6]"
+                            title="Edit"
                             onClick={() => {
-                              setEditUser(user);
-                              setShowModal(true);
+                              setEditData(item);
+                              setshowEdit(true);
                             }}
-                            className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-50 text-amber-700 transition hover:bg-amber-100"
                           >
-                            <FiEdit2 size={16} />
+                            <FiEdit2 size={17} />
                           </button>
                         )}
 
-                        {permissions.includes("users:delete") && (
+                        {/* DELETE */}
+                        {permissions.includes("subcategories:delete") && (
                           <button
-                            title="Delete User"
+                            type="button"
+                            className="rounded-lg bg-[#EAF7FA] px-3 py-2 text-[#102A43] transition hover:bg-red-100 hover:text-red-600"
+                            title="Delete"
                             onClick={() => {
-                              setDelete(true);
-                              setDeleteid(user._id);
+                              setDeleteId(item._id);
+                              setDeleting(true);
                             }}
-                            className="flex h-9 w-9 items-center justify-center rounded-lg bg-red-50 text-red-600 transition hover:bg-red-100"
                           >
-                            <FiTrash2 size={16} />
+                            <FiTrash2 size={17} />
                           </button>
                         )}
+
                       </div>
                     </td>
+
                   </tr>
                 ))
-              ) : (
-                <tr>
-                  <td colSpan="6" className="px-6 py-14 text-center">
-                    <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#D7F2F6] text-[#087F95]">
-                      <FiUsers size={27} />
-                    </div>
-
-                    <h3 className="mt-4 font-semibold text-[#102A43]">
-                      No users found
-                    </h3>
-
-                    <p className="mt-1 text-sm text-[#627D98]">
-                      Try another search or create a new user.
-                    </p>
-                  </td>
-                </tr>
               )}
             </tbody>
+
           </table>
         </div>
 
-        {/* Pagination */}
-        <div className="flex flex-col gap-4 border-t border-[#D9E8EF] bg-[#F8FCFD] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        {/* PAGINATION */}
+        <div className="flex flex-col items-center justify-between gap-4 border-t border-[#D9E8EF] bg-white px-5 py-4 sm:flex-row">
 
-          <p className="text-xs text-[#627D98]">
-            Showing {allusers.length > 0 ? (currentPage - 1) * 5 + 1 : 0}
+          <p className="text-sm text-[#627D98]">
+            Showing{" "}
+            {totalSubcategories === 0
+              ? 0
+              : (page - 1) * limit + 1}
             {" - "}
-            {(currentPage - 1) * 5 + allusers.length}
+            {Math.min(page * limit, totalSubcategories)}
             {" of "}
-            {totalUsers} users
+            {totalSubcategories} subcategories
           </p>
 
-          <div className="flex items-center justify-center gap-2">
+          <div className="flex items-center gap-3">
 
+            {/* PREVIOUS */}
             <button
-              onClick={() => setCurrentPage((prev) => prev - 1)}
-              disabled={currentPage === 1}
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#D9E8EF] bg-white text-[#087F95] transition hover:bg-[#D7F2F6] disabled:cursor-not-allowed disabled:opacity-40"
+              type="button"
+              onClick={handlePrevious}
+              disabled={page === 1}
+              className="flex items-center justify-center rounded-lg border border-[#D9E8EF] bg-white p-2.5 text-[#087F95] transition hover:bg-[#EAF7FA] disabled:cursor-not-allowed disabled:opacity-40"
+              title="Previous Page"
             >
-              <FiChevronLeft size={18} />
+              <FiChevronLeft size={20} />
             </button>
 
-            {Array.from({ length: totalPages }, (_, index) => index + 1).map(
-              (page) => (
-                <button
-                  key={page}
-                  onClick={() => setCurrentPage(page)}
-                  className={`h-9 min-w-9 rounded-lg px-3 text-sm font-semibold transition ${
-                    currentPage === page
-                      ? "bg-[#087F95] text-white"
-                      : "border border-[#D9E8EF] bg-white text-[#087F95] hover:bg-[#D7F2F6]"
-                  }`}
-                >
-                  {page}
-                </button>
-              )
-            )}
+            <span className="text-sm font-medium text-[#102A43]">
+              Page {page} of {totalPages}
+            </span>
 
+            {/* NEXT */}
             <button
-              onClick={() => setCurrentPage((prev) => prev + 1)}
-              disabled={currentPage === totalPages || totalPages === 0}
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#D9E8EF] bg-white text-[#087F95] transition hover:bg-[#D7F2F6] disabled:cursor-not-allowed disabled:opacity-40"
+              type="button"
+              onClick={handleNext}
+              disabled={page >= totalPages}
+              className="flex items-center justify-center rounded-lg border border-[#D9E8EF] bg-white p-2.5 text-[#087F95] transition hover:bg-[#EAF7FA] disabled:cursor-not-allowed disabled:opacity-40"
+              title="Next Page"
             >
-              <FiChevronRight size={18} />
+              <FiChevronRight size={20} />
             </button>
 
           </div>
         </div>
+
       </div>
-
-      {/* Create / Edit User Modal */}
-      {showModal && (
-        <CreateUserForm
-          onClose={() => setShowModal(false)}
-          editData={editUser}
-          onCreated={() => {
-            setShowModal(false);
-            showAllUsers();
-          }}
-        />
-      )}
-
-      {/* Delete User Modal */}
-      {deleteuser && (
-        <DeleteUserModal
-          userId={deleteid}
-          onClose={() => setDelete(false)}
-          onDeleted={() => {
-            setDelete(false);
-            showAllUsers();
-          }}
-        />
-      )}
     </div>
   );
 };
 
-export default User;
+export default Subcategory;
