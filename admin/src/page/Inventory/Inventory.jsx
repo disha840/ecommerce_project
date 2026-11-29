@@ -35,6 +35,8 @@ const Inventory = () => {
   const [totalPages, setTotalPages] = useState(1);
   const [totalInventories, setTotalInventories] = useState(0);
 
+  const limit = 5;
+
   // DELETE POPUP STATE
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteInventoryId, setDeleteInventoryId] = useState(null);
@@ -52,16 +54,16 @@ const Inventory = () => {
 
       const data = response.data;
 
-      // If current page becomes invalid, go to the last available page
+      // If current page becomes invalid, fetch last available page
       if (page > data.totalPages && data.totalPages > 0) {
-        getInventories(data.totalPages, showLoader);
+        await getInventories(data.totalPages, showLoader);
         return;
       }
 
       setInventories(data.inventories || []);
-      setCurrentPage(data.currentPage || page);
-      setTotalPages(data.totalPages || 1);
-      setTotalInventories(data.totalInventories || 0);
+      setCurrentPage(Number(data.currentPage) || page);
+      setTotalPages(Number(data.totalPages) || 1);
+      setTotalInventories(Number(data.totalInventories) || 0);
 
     } catch (error) {
       console.log("Get Inventory Error:", error);
@@ -76,9 +78,24 @@ const Inventory = () => {
     }
   };
 
+  // INITIAL FETCH
   useEffect(() => {
     getInventories(1);
   }, []);
+
+  // PREVIOUS PAGE
+  function handlePreviousPage() {
+    if (currentPage > 1) {
+      getInventories(currentPage - 1, false);
+    }
+  }
+
+  // NEXT PAGE
+  function handleNextPage() {
+    if (currentPage < totalPages) {
+      getInventories(currentPage + 1, false);
+    }
+  }
 
   // OPEN CREATE INVENTORY FORM
   const handleCreateInventory = () => {
@@ -133,7 +150,12 @@ const Inventory = () => {
 
       handleCloseDeleteModal();
 
-      getInventories(currentPage);
+      const pageToLoad =
+        inventories.length === 1 && currentPage > 1
+          ? currentPage - 1
+          : currentPage;
+
+      await getInventories(pageToLoad);
 
     } catch (error) {
       console.log("Delete Inventory Error:", error);
@@ -194,6 +216,7 @@ const Inventory = () => {
 
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
 
+            {/* Modal Header */}
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-xl font-bold text-[#102A43]">
                 Delete Inventory
@@ -209,6 +232,7 @@ const Inventory = () => {
               </button>
             </div>
 
+            {/* Modal Content */}
             <div className="mb-6">
               <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-100">
                 <FiTrash2 className="text-2xl text-red-600" />
@@ -220,6 +244,7 @@ const Inventory = () => {
               </p>
             </div>
 
+            {/* Modal Actions */}
             <div className="flex justify-end gap-3">
 
               <button
@@ -470,45 +495,46 @@ const Inventory = () => {
           </table>
         </div>
 
-        {/* PAGINATION */}
-        {!loading && totalPages > 1 && (
-          <div className="flex flex-col items-center justify-between gap-4 border-t border-[#D9E8EF] px-5 py-4 sm:flex-row">
+        {/* PAGINATION - SAME UI AS BRAND */}
+        {totalInventories > 0 && (
+          <div className="flex flex-col items-center justify-between gap-3 border-t border-[#D9E8EF] px-5 py-4 sm:flex-row">
 
             <p className="text-sm text-[#627D98]">
-              Showing page{" "}
-              <span className="font-semibold text-[#102A43]">
-                {currentPage}
-              </span>{" "}
-              of{" "}
-              <span className="font-semibold text-[#102A43]">
-                {totalPages}
-              </span>
+              Showing{" "}
+              {(currentPage - 1) * limit + 1}
+              {" - "}
+              {Math.min(currentPage * limit, totalInventories)}
+              {" of "}
+              {totalInventories} inventories
             </p>
 
             <div className="flex items-center gap-3">
 
+              {/* PREVIOUS BUTTON */}
               <button
                 type="button"
-                onClick={() => getInventories(currentPage - 1, false)}
+                onClick={handlePreviousPage}
                 disabled={currentPage === 1}
-                className="flex items-center gap-2 rounded-lg border border-[#D9E8EF] px-4 py-2 text-sm font-semibold text-[#486581] transition hover:bg-[#EAF7FA] disabled:cursor-not-allowed disabled:opacity-40"
+                title="Previous Page"
+                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-[#D9E8EF] bg-white text-[#087F95] transition hover:bg-[#D7F2F6] disabled:cursor-not-allowed disabled:opacity-40"
               >
-                <FiChevronLeft size={18} />
-                Previous
+                <FiChevronLeft size={22} />
               </button>
 
+              {/* CURRENT PAGE */}
               <span className="rounded-lg bg-[#EAF7FA] px-4 py-2 text-sm font-semibold text-[#087F95]">
-                {currentPage}
+                Page {currentPage} of {totalPages}
               </span>
 
+              {/* NEXT BUTTON */}
               <button
                 type="button"
-                onClick={() => getInventories(currentPage + 1, false)}
+                onClick={handleNextPage}
                 disabled={currentPage === totalPages}
-                className="flex items-center gap-2 rounded-lg border border-[#D9E8EF] px-4 py-2 text-sm font-semibold text-[#486581] transition hover:bg-[#EAF7FA] disabled:cursor-not-allowed disabled:opacity-40"
+                title="Next Page"
+                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-[#D9E8EF] bg-white text-[#087F95] transition hover:bg-[#D7F2F6] disabled:cursor-not-allowed disabled:opacity-40"
               >
-                Next
-                <FiChevronRight size={18} />
+                <FiChevronRight size={22} />
               </button>
 
             </div>

@@ -2,7 +2,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 
 import {
     FiEdit2,
@@ -11,6 +10,8 @@ import {
     FiSearch,
     FiImage,
     FiX,
+    FiChevronLeft,
+    FiChevronRight,
 } from "react-icons/fi";
 
 import api from "../../api";
@@ -39,7 +40,6 @@ import {
 import "ckeditor5/ckeditor5.css";
 
 const Banner = () => {
-    const navigate = useNavigate();
 
     const [banners, setBanners] = useState([]);
     const [search, setSearch] = useState("");
@@ -54,6 +54,13 @@ const Banner = () => {
     const [deletingId, setDeletingId] = useState(null);
     const [bannerToDelete, setBannerToDelete] = useState(null);
 
+    // PAGINATION STATES
+    const [currentPage, setCurrentPage] = useState(1);
+    const [totalPages, setTotalPages] = useState(1);
+    const [totalBanners, setTotalBanners] = useState(0);
+
+    const limit = 5;
+
     // DECODE HTML
     const decodeHtml = (html = "") => {
         const textarea = document.createElement("textarea");
@@ -61,15 +68,23 @@ const Banner = () => {
         return textarea.value;
     };
 
-    // FETCH BANNERS
-    const getBanners = async () => {
+    // FETCH BANNERS WITH PAGINATION
+    const getBanners = async (page = 1) => {
         try {
             setLoading(true);
 
-            const res = await api.get("/banner/get");
+            const res = await api.get(
+                `/banner/get?page=${page}`
+            );
 
-            setBanners(res.data.banners || res.data.data || []);
+            setBanners(res.data.banners || []);
+            setCurrentPage(Number(res.data.currentPage) || page);
+            setTotalPages(Number(res.data.totalPages) || 1);
+            setTotalBanners(Number(res.data.total) || 0);
+
         } catch (error) {
+            console.log(error.response?.data || error.message);
+
             toast.error(
                 error.response?.data?.message || "Failed to fetch banners"
             );
@@ -78,9 +93,24 @@ const Banner = () => {
         }
     };
 
+    // INITIAL FETCH
     useEffect(() => {
-        getBanners();
+        getBanners(1);
     }, []);
+
+    // PREVIOUS PAGE
+    const handlePreviousPage = () => {
+        if (currentPage > 1) {
+            getBanners(currentPage - 1);
+        }
+    };
+
+    // NEXT PAGE
+    const handleNextPage = () => {
+        if (currentPage < totalPages) {
+            getBanners(currentPage + 1);
+        }
+    };
 
     // OPEN ADD MODAL
     const handleAdd = () => {
@@ -138,7 +168,8 @@ const Banner = () => {
             setEditingBanner(null);
             setHtmlContent("");
 
-            await getBanners();
+            await getBanners(editingBanner ? currentPage : 1);
+
         } catch (error) {
             toast.error(
                 error.response?.data?.message || "Something went wrong"
@@ -155,13 +186,21 @@ const Banner = () => {
         try {
             setDeletingId(bannerToDelete._id);
 
-            await api.delete(`/banner/delete/${bannerToDelete._id}`);
+            await api.delete(
+                `/banner/delete/${bannerToDelete._id}`
+            );
 
             toast.success("Banner deleted successfully");
 
             setBannerToDelete(null);
 
-            await getBanners();
+            const pageToLoad =
+                banners.length === 1 && currentPage > 1
+                    ? currentPage - 1
+                    : currentPage;
+
+            await getBanners(pageToLoad);
+
         } catch (error) {
             toast.error(
                 error.response?.data?.message || "Failed to delete banner"
@@ -208,6 +247,7 @@ const Banner = () => {
 
             {/* STATISTICS CARD */}
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+
                 <div className="rounded-2xl border border-[#D9E8EF] bg-white p-5 shadow-sm">
                     <div className="flex items-center justify-between">
                         <div>
@@ -216,7 +256,7 @@ const Banner = () => {
                             </p>
 
                             <h2 className="mt-2 text-3xl font-bold">
-                                {banners.length}
+                                {totalBanners}
                             </h2>
                         </div>
 
@@ -225,11 +265,13 @@ const Banner = () => {
                         </div>
                     </div>
                 </div>
+
             </div>
 
             {/* SEARCH */}
             <div className="rounded-2xl border border-[#D9E8EF] bg-white p-4 shadow-sm">
                 <div className="relative w-full sm:max-w-md">
+
                     <FiSearch
                         className="absolute left-3 top-1/2 -translate-y-1/2 text-[#627D98]"
                         size={19}
@@ -242,11 +284,13 @@ const Banner = () => {
                         placeholder="Search banners..."
                         className="w-full rounded-xl border border-[#D9E8EF] bg-[#F8FCFD] py-2.5 pl-10 pr-4 text-sm text-[#102A43] outline-none transition placeholder:text-[#829AB1] focus:border-[#087F95] focus:ring-2 focus:ring-[#22B8CF]/20"
                     />
+
                 </div>
             </div>
 
             {/* BANNER TABLE */}
             <div className="overflow-hidden rounded-2xl border border-[#D9E8EF] bg-white shadow-sm">
+
                 <div className="border-b border-[#D9E8EF] p-5">
                     <h2 className="font-semibold text-[#102A43]">
                         All Banners
@@ -259,6 +303,7 @@ const Banner = () => {
 
                 <div className="overflow-x-auto">
                     <table className="w-full text-left">
+
                         <thead className="border-b border-[#D9E8EF] bg-[#F8FCFD]">
                             <tr>
                                 {[
@@ -279,6 +324,7 @@ const Banner = () => {
                         </thead>
 
                         <tbody className="divide-y divide-[#D9E8EF]">
+
                             {loading ? (
                                 <tr>
                                     <td
@@ -294,7 +340,9 @@ const Banner = () => {
                                         colSpan={5}
                                         className="py-10 text-center text-sm text-[#627D98]"
                                     >
-                                        No banners found
+                                        {search
+                                            ? "No banners found matching your search."
+                                            : "No banners available."}
                                     </td>
                                 </tr>
                             ) : (
@@ -303,16 +351,17 @@ const Banner = () => {
                                         key={banner._id}
                                         className="transition hover:bg-[#F8FCFD]"
                                     >
+
                                         {/* SERIAL NUMBER */}
-                                        <td className="px-6 py-4 text-sm text-[#627D98]">
-                                            {index + 1}
+                                        <td className="whitespace-nowrap px-6 py-4 text-sm text-[#627D98]">
+                                            {(currentPage - 1) * limit + index + 1}
                                         </td>
 
                                         {/* PREVIEW */}
                                         <td className="px-6 py-4">
                                             <div className="overflow-hidden rounded-xl border border-[#D9E8EF] bg-[#F8FCFD] p-1">
                                                 <iframe
-                                                    title={`Banner ${index + 1}`}
+                                                    title={`Banner ${(currentPage - 1) * limit + index + 1}`}
                                                     srcDoc={decodeHtml(
                                                         banner.htmlContent
                                                     )}
@@ -368,21 +417,72 @@ const Banner = () => {
 
                                             </div>
                                         </td>
+
                                     </tr>
                                 ))
                             )}
+
                         </tbody>
                     </table>
                 </div>
+
+                {/* PAGINATION */}
+                {totalBanners > 0 && (
+                    <div className="flex flex-col items-center justify-between gap-3 border-t border-[#D9E8EF] px-5 py-4 sm:flex-row">
+
+                        <p className="text-sm text-[#627D98]">
+                            Showing{" "}
+                            {(currentPage - 1) * limit + 1}
+                            {" - "}
+                            {(currentPage - 1) * limit + banners.length}
+                            {" of "}
+                            {totalBanners} banners
+                        </p>
+
+                        <div className="flex items-center gap-3">
+
+                            {/* PREVIOUS BUTTON */}
+                            <button
+                                type="button"
+                                onClick={handlePreviousPage}
+                                disabled={currentPage === 1 || loading}
+                                title="Previous Page"
+                                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-[#D9E8EF] bg-white text-[#087F95] transition hover:bg-[#D7F2F6] disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                                <FiChevronLeft size={22} />
+                            </button>
+
+                            {/* CURRENT PAGE */}
+                            <span className="rounded-lg bg-[#EAF7FA] px-4 py-2 text-sm font-semibold text-[#087F95]">
+                                Page {currentPage} of {totalPages}
+                            </span>
+
+                            {/* NEXT BUTTON */}
+                            <button
+                                type="button"
+                                onClick={handleNextPage}
+                                disabled={currentPage === totalPages || loading}
+                                title="Next Page"
+                                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-[#D9E8EF] bg-white text-[#087F95] transition hover:bg-[#D7F2F6] disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                                <FiChevronRight size={22} />
+                            </button>
+
+                        </div>
+                    </div>
+                )}
+
             </div>
 
             {/* ADD / EDIT MODAL */}
             {modal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#102A43]/50 p-4">
+
                     <div className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-[#D9E8EF] bg-white shadow-xl">
 
                         {/* MODAL HEADER */}
                         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#D9E8EF] bg-white p-5">
+
                             <div>
                                 <h2 className="text-xl font-bold text-[#102A43]">
                                     {editingBanner
@@ -402,6 +502,7 @@ const Banner = () => {
                             >
                                 <FiX size={22} />
                             </button>
+
                         </div>
 
                         {/* MODAL FORM */}
@@ -409,12 +510,14 @@ const Banner = () => {
                             onSubmit={handleSubmit}
                             className="space-y-5 p-6"
                         >
+
                             <div>
                                 <label className="mb-2 block text-sm font-semibold text-[#102A43]">
                                     Banner Content
                                 </label>
 
                                 <div className="overflow-hidden rounded-xl border border-[#D9E8EF]">
+
                                     <CKEditor
                                         editor={ClassicEditor}
                                         data={htmlContent}
@@ -477,15 +580,18 @@ const Banner = () => {
                                                 ],
                                             },
                                         }}
+
                                         onChange={(event, editor) => {
                                             setHtmlContent(editor.getData());
                                         }}
                                     />
+
                                 </div>
                             </div>
 
                             {/* FORM BUTTONS */}
                             <div className="flex flex-wrap justify-end gap-3 border-t border-[#D9E8EF] pt-5">
+
                                 <button
                                     type="button"
                                     onClick={handleCloseModal}
@@ -506,7 +612,9 @@ const Banner = () => {
                                             ? "Update Banner"
                                             : "Add Banner"}
                                 </button>
+
                             </div>
+
                         </form>
                     </div>
                 </div>
@@ -514,9 +622,12 @@ const Banner = () => {
 
             {/* DELETE CONFIRMATION MODAL */}
             {bannerToDelete && (
-                <div className="fixed inset-0 z-60 flex items-center justify-center bg-[#102A43]/50 p-4">
+                <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#102A43]/50 p-4">
+
                     <div className="w-full max-w-md rounded-2xl border border-[#D9E8EF] bg-white p-6 shadow-xl">
+
                         <div className="mb-4 flex items-center gap-3">
+
                             <div className="rounded-xl bg-[#F0FAFC] p-3 text-[#087F95]">
                                 <FiTrash2 size={22} />
                             </div>
@@ -524,6 +635,7 @@ const Banner = () => {
                             <h2 className="text-lg font-bold text-[#102A43]">
                                 Delete Banner?
                             </h2>
+
                         </div>
 
                         <p className="text-sm leading-6 text-[#627D98]">
@@ -532,6 +644,7 @@ const Banner = () => {
                         </p>
 
                         <div className="mt-6 flex justify-end gap-3">
+
                             <button
                                 type="button"
                                 onClick={() => setBannerToDelete(null)}
@@ -549,10 +662,13 @@ const Banner = () => {
                             >
                                 {deletingId ? "Deleting..." : "Delete"}
                             </button>
+
                         </div>
+
                     </div>
                 </div>
             )}
+
         </div>
     );
 };
