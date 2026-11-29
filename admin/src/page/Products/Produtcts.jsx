@@ -9,6 +9,8 @@ import {
   FiEye,
   FiEdit2,
   FiTrash2,
+  FiChevronLeft,
+  FiChevronRight,
 } from "react-icons/fi";
 
 const Product = () => {
@@ -25,14 +27,23 @@ const Product = () => {
   const [showDelete, setShowDelete] = useState(false);
   const [deleteId, setDeleteId] = useState(null);
 
+  // PAGINATION STATES
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalProducts, setTotalProducts] = useState(0);
+
+  const limit = 5;
+
   const navigate = useNavigate();
 
-  async function getProducts() {
+  // GET PRODUCTS WITH PAGINATION
+  async function getProducts(page = 1) {
     try {
-      // setLoading(true);
       setErrorMessage("");
 
-      const response = await api.get("/products/showproducts");
+      const response = await api.get(
+        `/products/showproducts?page=${page}&limit=${limit}`
+      );
 
       const productList =
         response.data.products ||
@@ -40,7 +51,23 @@ const Product = () => {
         response.data.data ||
         [];
 
+      const pagination = response.data.pagination || {};
+
+      const total = pagination.totalProducts ?? productList.length;
+      const pages = Math.max(1, pagination.totalPages || 1);
+
+      // If current page becomes empty after deleting the last product,
+      // fetch the previous available page.
+      if (page > pages && total > 0) {
+        await getProducts(pages);
+        return;
+      }
+
       setProducts(Array.isArray(productList) ? productList : []);
+      setTotalProducts(total);
+      setTotalPages(pages);
+      setCurrentPage(Math.min(page, pages));
+
     } catch (error) {
       console.log("Get products error:", error);
 
@@ -53,16 +80,29 @@ const Product = () => {
   }
 
   useEffect(() => {
-    getProducts();
+    getProducts(1);
   }, []);
 
-  // Change Product Status
+  // CHANGE PRODUCT STATUS
   const handleStatusChange = async (id) => {
     try {
       await api.patch(`/products/change-status/${id}`);
-      getProducts();
+      getProducts(currentPage);
     } catch (error) {
       console.log("Change product status error:", error.message);
+    }
+  };
+
+  // PAGINATION HANDLERS
+  const handlePreviousPage = () => {
+    if (currentPage > 1) {
+      getProducts(currentPage - 1);
+    }
+  };
+
+  const handleNextPage = () => {
+    if (currentPage < totalPages) {
+      getProducts(currentPage + 1);
     }
   };
 
@@ -104,7 +144,7 @@ const Product = () => {
       {showModal && (
         <AddProduct
           onClose={() => setShowModal(false)}
-          onCreated={getProducts}
+          onCreated={() => getProducts(1)}
         />
       )}
 
@@ -116,7 +156,7 @@ const Product = () => {
             setShowDelete(false);
             setDeleteId(null);
           }}
-          onDeleted={getProducts}
+          onDeleted={() => getProducts(currentPage)}
         />
       )}
 
@@ -129,7 +169,7 @@ const Product = () => {
           }}
           product={productInfo}
           onCreated={async () => {
-            await getProducts();
+            await getProducts(currentPage);
             setEditProduct(false);
             setProductInfo(null);
           }}
@@ -147,7 +187,7 @@ const Product = () => {
       {/* Statistics */}
       <div className="mb-6 grid grid-cols-1 gap-5 sm:grid-cols-3">
         {[
-          { title: "Total Products", count: products.length },
+          { title: "Total Products", count: totalProducts },
           { title: "Active Products", count: activeProducts },
           { title: "Inactive Products", count: inactiveProducts },
         ].map((item) => (
@@ -232,7 +272,7 @@ const Product = () => {
 
                     <button
                       type="button"
-                      onClick={getProducts}
+                      onClick={() => getProducts(currentPage)}
                       className="rounded-lg bg-[#087F95] px-4 py-2 text-white hover:bg-[#066779]"
                     >
                       Try Again
@@ -362,6 +402,46 @@ const Product = () => {
             </tbody>
           </table>
         </div>
+
+        {/* PAGINATION - SAME AS BRAND */}
+        {totalProducts > 0 && (
+          <div className="flex flex-col items-center justify-between gap-3 border-t border-[#D9E8EF] px-5 py-4 sm:flex-row">
+            <p className="text-sm text-[#627D98]">
+              Showing{" "}
+              {(currentPage - 1) * limit + 1}
+              {" - "}
+              {Math.min(currentPage * limit, totalProducts)}
+              {" of "}
+              {totalProducts} products
+            </p>
+
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={handlePreviousPage}
+                disabled={currentPage === 1}
+                title="Previous Page"
+                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-[#D9E8EF] bg-white text-[#087F95] transition hover:bg-[#D7F2F6] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <FiChevronLeft size={22} />
+              </button>
+
+              <span className="rounded-lg bg-[#EAF7FA] px-4 py-2 text-sm font-semibold text-[#087F95]">
+                Page {currentPage} of {totalPages}
+              </span>
+
+              <button
+                type="button"
+                onClick={handleNextPage}
+                disabled={currentPage === totalPages}
+                title="Next Page"
+                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-[#D9E8EF] bg-white text-[#087F95] transition hover:bg-[#D7F2F6] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <FiChevronRight size={22} />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

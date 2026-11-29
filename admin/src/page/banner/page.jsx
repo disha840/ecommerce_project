@@ -622,7 +622,7 @@ const Banner = () => {
 
             {/* DELETE CONFIRMATION MODAL */}
             {bannerToDelete && (
-                <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#102A43]/50 p-4">
+                <div className="fixed inset-0 z-60 flex items-center justify-center bg-[#102A43]/50 p-4">
 
                     <div className="w-full max-w-md rounded-2xl border border-[#D9E8EF] bg-white p-6 shadow-xl">
 
