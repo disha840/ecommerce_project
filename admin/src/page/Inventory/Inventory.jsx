@@ -10,6 +10,8 @@ import {
   FiEdit2,
   FiTrash2,
   FiX,
+  FiChevronLeft,
+  FiChevronRight,
 } from "react-icons/fi";
 import { toast } from "react-toastify";
 
@@ -28,30 +30,54 @@ const Inventory = () => {
   const [loading, setLoading] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
+  // PAGINATION STATES
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalInventories, setTotalInventories] = useState(0);
+
   // DELETE POPUP STATE
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteInventoryId, setDeleteInventoryId] = useState(null);
 
-  // GET ALL INVENTORIES
-  const getInventories = async () => {
+  // GET INVENTORIES WITH PAGINATION
+  const getInventories = async (page = 1, showLoader = true) => {
     try {
-      setLoading(true);
+      if (showLoader) {
+        setLoading(true);
+      }
 
-      const response = await api.get("/inventory/getinventories");
+      const response = await api.get(
+        `/inventory/getinventories?page=${page}`
+      );
 
-      setInventories(response.data.inventories || []);
+      const data = response.data;
+
+      // If current page becomes invalid, go to the last available page
+      if (page > data.totalPages && data.totalPages > 0) {
+        getInventories(data.totalPages, showLoader);
+        return;
+      }
+
+      setInventories(data.inventories || []);
+      setCurrentPage(data.currentPage || page);
+      setTotalPages(data.totalPages || 1);
+      setTotalInventories(data.totalInventories || 0);
+
     } catch (error) {
       console.log("Get Inventory Error:", error);
+
       toast.error(
         error.response?.data?.message || "Failed to fetch inventories"
       );
     } finally {
-      setLoading(false);
+      if (showLoader) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
-    getInventories();
+    getInventories(1);
   }, []);
 
   // OPEN CREATE INVENTORY FORM
@@ -70,7 +96,7 @@ const Inventory = () => {
   const handleCloseForm = () => {
     setShowCreateInventory(false);
     setSelectedInventory(null);
-    getInventories();
+    getInventories(currentPage);
   };
 
   // VIEW INVENTORY DETAILS
@@ -106,7 +132,8 @@ const Inventory = () => {
       );
 
       handleCloseDeleteModal();
-      getInventories();
+
+      getInventories(currentPage);
 
     } catch (error) {
       console.log("Delete Inventory Error:", error);
@@ -125,7 +152,7 @@ const Inventory = () => {
   );
 
   // STATISTICS
-  const totalInventory = inventories.length;
+  const totalInventory = totalInventories;
 
   const inStock = inventories.filter(
     (item) =>
@@ -167,7 +194,6 @@ const Inventory = () => {
 
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
 
-            {/* Modal Header */}
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-xl font-bold text-[#102A43]">
                 Delete Inventory
@@ -183,7 +209,6 @@ const Inventory = () => {
               </button>
             </div>
 
-            {/* Modal Content */}
             <div className="mb-6">
               <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-100">
                 <FiTrash2 className="text-2xl text-red-600" />
@@ -195,7 +220,6 @@ const Inventory = () => {
               </p>
             </div>
 
-            {/* Modal Actions */}
             <div className="flex justify-end gap-3">
 
               <button
@@ -445,6 +469,52 @@ const Inventory = () => {
 
           </table>
         </div>
+
+        {/* PAGINATION */}
+        {!loading && totalPages > 1 && (
+          <div className="flex flex-col items-center justify-between gap-4 border-t border-[#D9E8EF] px-5 py-4 sm:flex-row">
+
+            <p className="text-sm text-[#627D98]">
+              Showing page{" "}
+              <span className="font-semibold text-[#102A43]">
+                {currentPage}
+              </span>{" "}
+              of{" "}
+              <span className="font-semibold text-[#102A43]">
+                {totalPages}
+              </span>
+            </p>
+
+            <div className="flex items-center gap-3">
+
+              <button
+                type="button"
+                onClick={() => getInventories(currentPage - 1, false)}
+                disabled={currentPage === 1}
+                className="flex items-center gap-2 rounded-lg border border-[#D9E8EF] px-4 py-2 text-sm font-semibold text-[#486581] transition hover:bg-[#EAF7FA] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <FiChevronLeft size={18} />
+                Previous
+              </button>
+
+              <span className="rounded-lg bg-[#EAF7FA] px-4 py-2 text-sm font-semibold text-[#087F95]">
+                {currentPage}
+              </span>
+
+              <button
+                type="button"
+                onClick={() => getInventories(currentPage + 1, false)}
+                disabled={currentPage === totalPages}
+                className="flex items-center gap-2 rounded-lg border border-[#D9E8EF] px-4 py-2 text-sm font-semibold text-[#486581] transition hover:bg-[#EAF7FA] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Next
+                <FiChevronRight size={18} />
+              </button>
+
+            </div>
+          </div>
+        )}
+
       </div>
 
     </div>
