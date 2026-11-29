@@ -1,5 +1,6 @@
 
 
+
 import React, { useState, useEffect, useRef } from "react";
 import {
   ShoppingBag,
@@ -9,38 +10,17 @@ import {
   Mail,
   Shield
 } from "lucide-react";
-import api from "../api"
+import { useSelector } from "react-redux";
 
 const Header = () => {
   const [showProfile, setShowProfile] = useState(false);
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
-
   const profileRef = useRef(null);
 
-  // Fetch admin profile from backend
-  useEffect(() => {
-    const fetchProfile = async () => {
-      try {
-        const response = await api.get("/admin/checkauth");
+  // Redux se user data
+  const user = useSelector((state) => state.auth.user);
 
-        if (response.data.status) {
-          setUser(response.data.user);
-        }
-      } catch (error) {
-        console.log(
-          "Profile fetch error:",
-          error.response?.data?.message || error.message
-        );
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchProfile();
-  }, []);
-
-  const fullName = `${user?.firstName || ""} ${user?.lastName || ""}`.trim();
+  // Backend response mein name field hai
+  const fullName = user?.name || "User";
 
   // Close popup when clicking outside
   useEffect(() => {
@@ -94,7 +74,6 @@ const Header = () => {
 
         {/* Profile */}
         <div className="relative" ref={profileRef}>
-
           <button
             type="button"
             onClick={() => setShowProfile((prev) => !prev)}
@@ -102,7 +81,7 @@ const Header = () => {
           >
             <div className="hidden text-right sm:block">
               <p className="text-sm font-semibold text-[#102A43]">
-                {loading ? "Loading..." : fullName || "User"}
+                {fullName}
               </p>
 
               <p className="text-xs text-[#627D98] capitalize">
@@ -111,7 +90,7 @@ const Header = () => {
             </div>
 
             <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#D7F2F6] bg-[#102A43] font-semibold text-white">
-              {fullName ? fullName.charAt(0).toUpperCase() : "U"}
+              {fullName.charAt(0).toUpperCase()}
             </div>
 
             <ChevronDown
@@ -128,100 +107,73 @@ const Header = () => {
 
               {/* Profile Header */}
               <div className="bg-[#102A43] p-6 text-center">
-
                 <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border-4 border-white/20 bg-white text-2xl font-bold text-[#087F95]">
-                  {fullName ? fullName.charAt(0).toUpperCase() : "U"}
+                  {fullName.charAt(0).toUpperCase()}
                 </div>
 
                 <h3 className="mt-3 text-lg font-semibold text-white">
-                  {loading ? "Loading..." : fullName || "User"}
+                  {fullName}
                 </h3>
 
                 <p className="mt-1 text-sm text-cyan-100 capitalize">
                   {user?.role?.replaceAll("_", " ") || "No role assigned"}
                 </p>
-
               </div>
 
               {/* Profile Details */}
               <div className="space-y-4 p-5">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#829AB1]">
+                  Personal Information
+                </p>
 
-                {loading ? (
-                  <p className="py-4 text-center text-sm text-gray-500">
-                    Loading profile information...
-                  </p>
-                ) : user ? (
-                  <>
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#829AB1]">
-                      Personal Information
+                {/* Name */}
+                <div className="flex items-start gap-3">
+                  <div className="rounded-lg bg-[#F0FAFC] p-2 text-[#087F95]">
+                    <User size={18} />
+                  </div>
+
+                  <div>
+                    <p className="text-xs text-[#829AB1]">Full Name</p>
+                    <p className="text-sm font-semibold text-[#102A43]">
+                      {user?.name || "Not available"}
                     </p>
+                  </div>
+                </div>
 
-                    {/* Name */}
-                    <div className="flex items-start gap-3">
-                      <div className="rounded-lg bg-[#F0FAFC] p-2 text-[#087F95]">
-                        <User size={18} />
-                      </div>
+                {/* Email */}
+                <div className="flex items-start gap-3">
+                  <div className="rounded-lg bg-[#F0FAFC] p-2 text-[#087F95]">
+                    <Mail size={18} />
+                  </div>
 
-                      <div>
-                        <p className="text-xs text-[#829AB1]">Full Name</p>
-                        <p className="text-sm font-semibold text-[#102A43]">
-                          {fullName || "Not available"}
-                        </p>
-                      </div>
-                    </div>
+                  <div className="min-w-0">
+                    <p className="text-xs text-[#829AB1]">Email Address</p>
+                    <p className="break-all text-sm font-semibold text-[#102A43]">
+                      {user?.email || "Not available"}
+                    </p>
+                  </div>
+                </div>
 
-                    {/* Email */}
-                    <div className="flex items-start gap-3">
-                      <div className="rounded-lg bg-[#F0FAFC] p-2 text-[#087F95]">
-                        <Mail size={18} />
-                      </div>
+                {/* Role */}
+                <div className="flex items-start gap-3">
+                  <div className="rounded-lg bg-[#F0FAFC] p-2 text-[#087F95]">
+                    <Shield size={18} />
+                  </div>
 
-                      <div className="min-w-0">
-                        <p className="text-xs text-[#829AB1]">Email Address</p>
-                        <p className="break-all text-sm font-semibold text-[#102A43]">
-                          {user.email || "Not available"}
-                        </p>
-                      </div>
-                    </div>
+                  <div>
+                    <p className="text-xs text-[#829AB1]">Role</p>
+                    <span className="mt-1 inline-block rounded-lg bg-[#D7F2F6] px-3 py-1 text-sm font-semibold capitalize text-[#087F95]">
+                      {user?.role?.replaceAll("_", " ") || "Not assigned"}
+                    </span>
+                  </div>
+                </div>
 
-                    {/* Role */}
-                    <div className="flex items-start gap-3">
-                      <div className="rounded-lg bg-[#F0FAFC] p-2 text-[#087F95]">
-                        <Shield size={18} />
-                      </div>
-
-                      <div>
-                        <p className="text-xs text-[#829AB1]">Role</p>
-                        <span className="mt-1 inline-block rounded-lg bg-[#D7F2F6] px-3 py-1 text-sm font-semibold capitalize text-[#087F95]">
-                          {user.role?.replaceAll("_", " ") || "Not assigned"}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Phone */}
-                    <div className="flex items-start gap-3">
-                      <div className="rounded-lg bg-[#F0FAFC] p-2 text-[#087F95]">
-                        <User size={18} />
-                      </div>
-
-                      <div>
-                        <p className="text-xs text-[#829AB1]">Phone</p>
-                        <p className="text-sm font-semibold text-[#102A43]">
-                          {user.phone || "Not available"}
-                        </p>
-                      </div>
-                    </div>
-                  </>
-                ) : (
-                  <p className="py-4 text-center text-sm text-red-500">
-                    Unable to load profile information.
-                  </p>
-                )}
+            
+                
 
               </div>
             </div>
           )}
-
         </div>
       </div>
     </header>
