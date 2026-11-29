@@ -9,7 +9,7 @@ import {
   Mail,
   Shield
 } from "lucide-react";
-import api from "../../api";
+import api from "../api"
 
 const Header = () => {
   const [showProfile, setShowProfile] = useState(false);
