@@ -5,6 +5,8 @@ import {
   FiEye,
   FiEdit2,
   FiTrash2,
+  FiChevronLeft,
+  FiChevronRight,
 } from "react-icons/fi";
 import { toast } from "react-toastify";
 import AddCategory from "../../components/Category/AddCategory";
@@ -424,26 +426,32 @@ const Category = () => {
 
               <div className="flex items-center gap-3">
 
+                {/* PREVIOUS ARROW */}
                 <button
                   type="button"
+                  title="Previous Page"
+                  aria-label="Previous Page"
                   onClick={() => getdata(currentPage - 1)}
                   disabled={currentPage <= 1}
-                  className="rounded-lg border border-[#D9E8EF] bg-white px-4 py-2 text-sm font-medium text-[#102A43] transition hover:bg-[#EAF7FA] disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#D9E8EF] bg-white text-[#087F95] transition hover:bg-[#EAF7FA] disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  Previous
+                  <FiChevronLeft size={20} />
                 </button>
 
                 <span className="text-sm font-medium text-[#102A43]">
                   Page {currentPage} of {totalPages}
                 </span>
 
+                {/* NEXT ARROW */}
                 <button
                   type="button"
+                  title="Next Page"
+                  aria-label="Next Page"
                   onClick={() => getdata(currentPage + 1)}
                   disabled={currentPage >= totalPages}
-                  className="rounded-lg border border-[#D9E8EF] bg-white px-4 py-2 text-sm font-medium text-[#102A43] transition hover:bg-[#EAF7FA] disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#D9E8EF] bg-white text-[#087F95] transition hover:bg-[#EAF7FA] disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  Next
+                  <FiChevronRight size={20} />
                 </button>
 
               </div>
