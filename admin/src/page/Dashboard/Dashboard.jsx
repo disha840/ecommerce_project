@@ -6,6 +6,8 @@ import {
   FiPackage,
   FiMapPin,
   FiRefreshCw,
+  FiTrendingUp,
+  FiActivity,
 } from "react-icons/fi";
 import api from "../../api";
 
@@ -17,7 +19,6 @@ const Dashboard = () => {
     totalStores: 0,
   });
 
-  const [recentOrders, setRecentOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -28,8 +29,12 @@ const Dashboard = () => {
 
       const response = await api.get("/dashboard/stats");
 
-      setStats(response.data.stats || {});
-      setRecentOrders(response.data.recentOrders || []);
+      setStats({
+        totalUsers: response.data.stats?.totalUsers || 0,
+        totalOrders: response.data.stats?.totalOrders || 0,
+        totalProducts: response.data.stats?.totalProducts || 0,
+        totalStores: response.data.stats?.totalStores || 0,
+      });
     } catch (error) {
       console.log("Dashboard error:", error);
       setError(
@@ -48,83 +53,84 @@ const Dashboard = () => {
     {
       title: "Total Users",
       value: stats.totalUsers,
-      icon: <FiUsers size={24} />,
-      color: "bg-blue-100 text-blue-700",
+      description: "Registered users",
+      icon: <FiUsers size={25} />,
+      color: "text-blue-700",
+      iconBg: "bg-blue-100",
+      gradient: "from-blue-50 to-white",
+      border: "border-blue-100",
     },
     {
       title: "Total Orders",
       value: stats.totalOrders,
-      icon: <FiShoppingBag size={24} />,
-      color: "bg-cyan-100 text-cyan-700",
+      description: "Orders received",
+      icon: <FiShoppingBag size={25} />,
+      color: "text-cyan-700",
+      iconBg: "bg-cyan-100",
+      gradient: "from-cyan-50 to-white",
+      border: "border-cyan-100",
     },
     {
       title: "Total Products",
       value: stats.totalProducts,
-      icon: <FiPackage size={24} />,
-      color: "bg-purple-100 text-purple-700",
+      description: "Products available",
+      icon: <FiPackage size={25} />,
+      color: "text-purple-700",
+      iconBg: "bg-purple-100",
+      gradient: "from-purple-50 to-white",
+      border: "border-purple-100",
     },
     {
       title: "Total Stores",
       value: stats.totalStores,
-      icon: <FiMapPin size={24} />,
-      color: "bg-emerald-100 text-emerald-700",
+      description: "Registered stores",
+      icon: <FiMapPin size={25} />,
+      color: "text-emerald-700",
+      iconBg: "bg-emerald-100",
+      gradient: "from-emerald-50 to-white",
+      border: "border-emerald-100",
     },
   ];
 
-  const formatDate = (date) => {
-    if (!date) return "-";
-
-    return new Date(date).toLocaleDateString("en-IN", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
-  };
-
-  const formatAmount = (amount) => {
-    return `₹${Number(amount || 0).toLocaleString("en-IN")}`;
-  };
-
-  const getStatusStyle = (status) => {
-    switch (status?.toLowerCase()) {
-      case "delivered":
-        return "bg-green-100 text-green-700";
-      case "cancelled":
-        return "bg-red-100 text-red-700";
-      case "placed":
-        return "bg-blue-100 text-blue-700";
-      default:
-        return "bg-yellow-100 text-yellow-700";
-    }
-  };
-
   return (
-    <div className="min-h-screen bg-[#F0FAFC] p-4 md:p-6">
+    <div className="min-h-screen bg-[#F0FAFC] p-4 md:p-6 lg:p-8">
 
       {/* Header */}
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-[#102A43]">
-            Dashboard
-          </h1>
-          <p className="mt-1 text-sm text-gray-500">
-            Here's what's happening with your QuickKart store.
+          <div className="flex items-center gap-2">
+            <div className="rounded-lg bg-[#087F95] p-2 text-white">
+              <FiActivity size={21} />
+            </div>
+
+            <h1 className="text-2xl font-bold text-[#102A43] md:text-3xl">
+              Dashboard
+            </h1>
+          </div>
+
+          <p className="mt-2 text-sm text-gray-500">
+            Welcome to QuickKart! Here's your business overview.
           </p>
         </div>
 
         <button
           onClick={fetchDashboardData}
           disabled={loading}
-          className="flex items-center justify-center gap-2 rounded-lg bg-[#087F95] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#066779] disabled:opacity-60"
+          className="flex items-center justify-center gap-2 rounded-xl bg-[#087F95] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#066779] hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <FiRefreshCw className={loading ? "animate-spin" : ""} />
-          Refresh
+          <FiRefreshCw
+            size={17}
+            className={loading ? "animate-spin" : ""}
+          />
+          Refresh Data
         </button>
       </div>
 
+      {/* Error */}
       {error && (
-        <div className="mb-5 flex items-center justify-between rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <div className="mb-6 flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 sm:flex-row sm:items-center sm:justify-between">
           <span>{error}</span>
+
           <button
             onClick={fetchDashboardData}
             className="font-semibold underline"
@@ -134,108 +140,81 @@ const Dashboard = () => {
         </div>
       )}
 
+      {/* Overview Heading */}
+      <div className="mb-5">
+        <h2 className="text-lg font-bold text-[#102A43]">
+          Business Overview
+        </h2>
+        <p className="mt-1 text-sm text-gray-500">
+          A quick overview of your QuickKart platform.
+        </p>
+      </div>
+
       {/* Stats Cards */}
-      <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
         {cards.map((card, index) => (
           <div
             key={index}
-            className="rounded-xl border border-[#D9E8EF] bg-white p-5 shadow-sm"
+            className={`group relative overflow-hidden rounded-2xl border ${card.border} bg-gradient-to-br ${card.gradient} p-5 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg`}
           >
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-500">
-                  {card.title}
-                </p>
+            {/* Decorative Circle */}
+            <div className="absolute -right-8 -top-8 h-28 w-28 rounded-full bg-white/60 transition duration-300 group-hover:scale-125" />
 
-                <h2 className="mt-3 text-3xl font-bold text-[#102A43]">
-                  {loading ? "..." : card.value ?? 0}
-                </h2>
+            <div className="relative">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-semibold text-gray-500">
+                    {card.title}
+                  </p>
+
+                  <h2 className="mt-4 text-3xl font-bold tracking-tight text-[#102A43]">
+                    {loading ? (
+                      <span className="inline-block h-9 w-20 animate-pulse rounded-md bg-gray-200" />
+                    ) : (
+                      Number(card.value).toLocaleString("en-IN")
+                    )}
+                  </h2>
+                </div>
+
+                <div
+                  className={`rounded-2xl ${card.iconBg} ${card.color} p-4 shadow-sm transition duration-300 group-hover:scale-110`}
+                >
+                  {card.icon}
+                </div>
               </div>
 
-              <div className={`rounded-xl p-4 ${card.color}`}>
-                {card.icon}
+              <div className="mt-5 flex items-center gap-2 border-t border-gray-200/70 pt-4">
+                <FiTrendingUp
+                  size={16}
+                  className="text-[#087F95]"
+                />
+                <p className="text-xs font-medium text-gray-500">
+                  {card.description}
+                </p>
               </div>
             </div>
           </div>
         ))}
       </div>
 
-      {/* Recent Orders */}
-      <div className="overflow-hidden rounded-xl border border-[#D9E8EF] bg-white shadow-sm">
-        <div className="border-b border-[#D9E8EF] px-5 py-4">
-          <h2 className="text-lg font-bold text-[#102A43]">
-            Recent Orders
-          </h2>
-          <p className="mt-1 text-sm text-gray-500">
-            Latest 5 orders received
-          </p>
+      {/* Bottom Welcome Section */}
+      <div className="mt-8 overflow-hidden rounded-2xl bg-gradient-to-r from-[#102A43] to-[#087F95] p-6 text-white shadow-md md:p-8">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-xl font-bold md:text-2xl">
+              Welcome to QuickKart
+            </h2>
+
+            <p className="mt-2 max-w-xl text-sm leading-6 text-white/80">
+              Manage your platform efficiently and keep track of your
+              business activities from one place.
+            </p>
+          </div>
+
+          <div className="hidden rounded-2xl bg-white/10 p-5 sm:block">
+            <FiShoppingBag size={42} />
+          </div>
         </div>
-
-        {loading ? (
-          <div className="py-12 text-center text-gray-500">
-            Loading orders...
-          </div>
-        ) : recentOrders.length === 0 ? (
-          <div className="py-12 text-center text-gray-500">
-            No recent orders found.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[700px] text-left">
-              <thead className="bg-[#F0FAFC] text-sm text-[#102A43]">
-                <tr>
-                  <th className="px-5 py-4 font-semibold">Order ID</th>
-                  <th className="px-5 py-4 font-semibold">Customer</th>
-                  <th className="px-5 py-4 font-semibold">Store</th>
-                  <th className="px-5 py-4 font-semibold">Amount</th>
-                  <th className="px-5 py-4 font-semibold">Status</th>
-                  <th className="px-5 py-4 font-semibold">Date</th>
-                </tr>
-              </thead>
-
-              <tbody className="divide-y divide-gray-100">
-                {recentOrders.map((order) => (
-                  <tr
-                    key={order._id}
-                    className="transition hover:bg-[#F8FCFD]"
-                  >
-                    <td className="px-5 py-4 text-sm font-semibold text-[#087F95]">
-                      {order.orderNumber || order._id?.slice(-8)}
-                    </td>
-
-                    <td className="px-5 py-4 text-sm text-gray-700">
-                      {order.user
-                        ? `${order.user.firstName || ""} ${order.user.lastName || ""}`.trim() || "Customer"
-                        : "Customer"}
-                    </td>
-
-                    <td className="px-5 py-4 text-sm text-gray-700">
-                      {order.store?.name || "-"}
-                    </td>
-
-                    <td className="px-5 py-4 text-sm font-semibold text-[#102A43]">
-                      {formatAmount(order.totalAmount)}
-                    </td>
-
-                    <td className="px-5 py-4">
-                      <span
-                        className={`rounded-full px-3 py-1 text-xs font-semibold ${getStatusStyle(
-                          order.orderStatus
-                        )}`}
-                      >
-                        {order.orderStatus || "Pending"}
-                      </span>
-                    </td>
-
-                    <td className="px-5 py-4 text-sm text-gray-600">
-                      {formatDate(order.createdAt)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
       </div>
     </div>
   );
