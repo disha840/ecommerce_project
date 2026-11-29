@@ -33,6 +33,7 @@ function ProductVariant() {
   const [deleteId, setDeleteId] = useState(null);
   const [selectedVariant, setSelectedVariant] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [loading, setLoading] = useState(true);
 
   // PAGINATION STATES
   const [currentPage, setCurrentPage] = useState(1);
@@ -41,21 +42,32 @@ function ProductVariant() {
 
   const limit = 5;
 
-  // PAGE ACCESS
-  if (
-    !permissions.some((permission) =>
-      permission.includes("product-variant")
-    )
-  ) {
-    return <Navigate to="/admin/dashboard" replace />;
-  }
-
-  // GET PRODUCT VARIANTS WITH PAGINATION
-  const getProductVariants = async (page = 1) => {
+  // GET PRODUCT VARIANTS WITH SEARCH AND PAGINATION
+  const getProductVariants = async (
+    page = currentPage,
+    searchValue = searchQuery
+  ) => {
     try {
-      const response = await api.get(
-        `/productvariant/getproductvariants?page=${page}&limit=${limit}`
-      );
+      setLoading(true);
+
+      let response;
+
+      // SEARCH API
+      if (searchValue.trim()) {
+        response = await api.get("/productvariant/search-variant", {
+          params: {
+            search: searchValue,
+            page,
+            limit,
+          },
+        });
+      }
+      // NORMAL API
+      else {
+        response = await api.get(
+          `/productvariant/getproductvariants?page=${page}&limit=${limit}`
+        );
+      }
 
       const variantList = response.data.variants || [];
       const pagination = response.data.pagination || {};
@@ -63,9 +75,9 @@ function ProductVariant() {
       const total = pagination.totalVariants ?? variantList.length;
       const pages = Math.max(1, pagination.totalPages || 1);
 
-      // If current page becomes empty after deleting the last variant
+      // LAST PAGE CHECK
       if (page > pages && total > 0) {
-        await getProductVariants(pages);
+        await getProductVariants(pages, searchValue);
         return;
       }
 
@@ -75,48 +87,65 @@ function ProductVariant() {
       setCurrentPage(Math.min(page, pages));
 
     } catch (error) {
-      console.log(error);
-      toast.error("Failed to fetch product variants");
+      console.log("Get variants error:", error);
+
+      toast.error(
+        error.response?.data?.message ||
+        "Failed to fetch product variants"
+      );
+    } finally {
+      setLoading(false);
     }
   };
 
+  // SEARCH + PAGINATION API CALL
   useEffect(() => {
-    getProductVariants(1);
-  }, []);
+    const timer = setTimeout(() => {
+      getProductVariants(currentPage, searchQuery);
+    }, 400);
+
+    return () => clearTimeout(timer);
+  }, [searchQuery, currentPage]);
+
+  // SEARCH HANDLER
+  function handleSearch(e) {
+    setSearchQuery(e.target.value);
+    setCurrentPage(1);
+  }
 
   // PAGINATION HANDLERS
   const handlePreviousPage = () => {
     if (currentPage > 1) {
-      getProductVariants(currentPage - 1);
+      setCurrentPage((prev) => prev - 1);
     }
   };
 
   const handleNextPage = () => {
     if (currentPage < totalPages) {
-      getProductVariants(currentPage + 1);
+      setCurrentPage((prev) => prev + 1);
     }
   };
 
-  // Add Variant
+  // ADD VARIANT
   function handleAdd() {
     setSelectedVariant(null);
     setShowModal(true);
   }
 
-  // Edit Variant
+  // EDIT VARIANT
   function handleEdit(variant) {
     setSelectedVariant(variant);
     setShowModal(true);
   }
 
-  // Close Modal
+  // CLOSE MODAL
   function handleClose() {
     setShowModal(false);
     setSelectedVariant(null);
-    getProductVariants(currentPage);
+    getProductVariants(currentPage, searchQuery);
   }
 
-  // Change Variant Status
+  // CHANGE VARIANT STATUS
   const handleStatusChange = async (id) => {
     try {
       const response = await api.patch(
@@ -125,7 +154,7 @@ function ProductVariant() {
 
       toast.success(response.data.message);
 
-      await getProductVariants(currentPage);
+      await getProductVariants(currentPage, searchQuery);
     } catch (error) {
       console.log("Status change error:", error);
 
@@ -136,18 +165,7 @@ function ProductVariant() {
     }
   };
 
-  // Search Variants (CURRENT PAGE)
-  const filteredVariants = variants.filter((variant) => {
-    const search = searchQuery.toLowerCase().trim();
-
-    return (
-      variant.name?.toLowerCase().includes(search) ||
-      variant.product?.name?.toLowerCase().includes(search) ||
-      variant.sku?.toLowerCase().includes(search)
-    );
-  });
-
-  // Statistics
+  // STATISTICS
   const activeVariants = variants.filter(
     (variant) => variant.status === "ACTIVE"
   ).length;
@@ -157,6 +175,18 @@ function ProductVariant() {
       total + Number(variant.sellingPrice || 0),
     0
   );
+
+  // BACKEND SEARCH RESULTS
+  const filteredVariants = variants;
+
+  // PAGE ACCESS
+  if (
+    !permissions.some((permission) =>
+      permission.includes("product-variant")
+    )
+  ) {
+    return <Navigate to="/admin/dashboard" replace />;
+  }
 
   return (
     <div className="min-h-screen bg-[#F0FAFC] p-6 text-[#102A43]">
@@ -178,9 +208,14 @@ function ProductVariant() {
             setDeleteId(null);
           }}
           onDeleted={() => {
+            const nextPage =
+              variants.length === 1 && currentPage > 1
+                ? currentPage - 1
+                : currentPage;
+
             setShowDelete(false);
             setDeleteId(null);
-            getProductVariants(currentPage);
+            getProductVariants(nextPage, searchQuery);
           }}
         />
       )}
@@ -223,7 +258,7 @@ function ProductVariant() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-[#627D98]">
-                Active Variants
+                Active Variants (Current Page)
               </p>
 
               <h2 className="mt-2 text-2xl font-bold text-[#087F95]">
@@ -242,7 +277,7 @@ function ProductVariant() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-[#627D98]">
-                Total Selling Price
+                Total Selling Price (Current Page)
               </p>
 
               <h2 className="mt-2 text-2xl font-bold text-[#102A43]">
@@ -269,9 +304,9 @@ function ProductVariant() {
 
           <input
             type="text"
-            placeholder="Search variants..."
+            placeholder="Search variants by name, product or SKU..."
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={handleSearch}
             className="w-full rounded-lg border border-[#D9E8EF] bg-[#F8FCFD] py-3 pl-10 pr-4 text-sm text-[#102A43] outline-none placeholder:text-[#627D98] focus:border-[#22B8CF] focus:ring-2 focus:ring-[#22B8CF]/20"
           />
         </div>
@@ -342,7 +377,13 @@ function ProductVariant() {
             </thead>
 
             <tbody>
-              {filteredVariants.length === 0 ? (
+              {loading ? (
+                <tr>
+                  <td colSpan="8" className="px-5 py-16 text-center text-[#627D98]">
+                    Loading variants...
+                  </td>
+                </tr>
+              ) : filteredVariants.length === 0 ? (
                 <tr>
                   <td colSpan="8" className="px-5 py-16 text-center">
                     <div className="flex flex-col items-center">
@@ -351,11 +392,15 @@ function ProductVariant() {
                       </div>
 
                       <h3 className="font-semibold text-[#102A43]">
-                        No variants to display
+                        {searchQuery
+                          ? "No Matching Variants"
+                          : "No variants to display"}
                       </h3>
 
                       <p className="mt-1 text-sm text-[#627D98]">
-                        Product variants will appear here.
+                        {searchQuery
+                          ? "Try another variant name, product name or SKU."
+                          : "Product variants will appear here."}
                       </p>
                     </div>
                   </td>
@@ -367,32 +412,26 @@ function ProductVariant() {
                     className="border-t border-[#D9E8EF] transition hover:bg-[#F8FCFD]"
                   >
 
-                    {/* Variant */}
                     <td className="whitespace-nowrap px-5 py-4 font-medium text-[#102A43]">
                       {variant.name}
                     </td>
 
-                    {/* Product */}
                     <td className="whitespace-nowrap px-5 py-4 text-[#627D98]">
                       {variant.product?.name || "N/A"}
                     </td>
 
-                    {/* SKU */}
                     <td className="whitespace-nowrap px-5 py-4 text-[#627D98]">
                       {variant.sku || "N/A"}
                     </td>
 
-                    {/* Unit */}
                     <td className="whitespace-nowrap px-5 py-4 text-[#627D98]">
                       {variant.unitValue} {variant.unit}
                     </td>
 
-                    {/* MRP */}
                     <td className="whitespace-nowrap px-5 py-4 text-[#102A43]">
                       ₹{variant.mrp}
                     </td>
 
-                    {/* Selling Price */}
                     <td className="whitespace-nowrap px-5 py-4 font-semibold text-[#087F95]">
                       ₹{variant.sellingPrice}
                     </td>
@@ -470,7 +509,7 @@ function ProductVariant() {
           </table>
         </div>
 
-        {/* PAGINATION - SAME AS BRAND */}
+        {/* PAGINATION */}
         {totalVariants > 0 && (
           <div className="flex flex-col items-center justify-between gap-3 border-t border-[#D9E8EF] px-5 py-4 sm:flex-row">
 
