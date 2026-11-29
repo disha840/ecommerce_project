@@ -1,7 +1,8 @@
 
+
 import React, { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import api from "../api";
 import { setUser } from "../redux/Slices/authSlice";
 
@@ -29,74 +30,108 @@ const Sidebar = () => {
 
   const [showLogoutModal, setShowLogoutModal] = useState(false);
 
+  // Redux se logged-in user ka data
+  const user = useSelector((state) => state.auth.user);
+
+  const permissions = user?.permissions || [];
+  const role = user?.role;
+
   const menuItems = [
     {
       name: "Dashboard",
       icon: LayoutDashboard,
       path: "/admin/dashboard",
+      permission: null,
     },
     {
       name: "User",
       icon: Users,
       path: "/admin/users",
+      permission: "users:read",
     },
     {
       name: "Role",
       icon: ShieldCheck,
       path: "/admin/role",
+      permission: "roles:read",
     },
     {
       name: "Store",
       icon: Store,
       path: "/admin/store",
+      permission: "store:read",
     },
     {
       name: "Category",
       icon: Tags,
       path: "/admin/category",
+      permission: "categories:read",
     },
     {
       name: "Subcategory",
       icon: FolderTree,
       path: "/admin/subcategory",
+      permission: "subcategories:read",
     },
     {
       name: "Brand",
       icon: Tag,
       path: "/admin/brand",
+      permission: "brand:read",
     },
     {
       name: "Inventory",
       icon: Boxes,
       path: "/admin/inventory",
+      permission: "inventory:read",
     },
-     {
-      name:"Banner",
+    {
+      name: "Banner",
       icon: ClipboardList,
-      path:"/admin/banner"
+      path: "/admin/banner",
+      permission: "banner:read",
     },
     {
       name: "Product",
       icon: Package,
       path: "/admin/products",
+      permission: "products:read",
     },
     {
       name: "Product-Variant",
       icon: ShoppingBag,
       path: "/admin/productvariant",
+      permission: "product-variant:read",
     },
     {
-      name:"orders",
+      name: "Orders",
       icon: ClipboardList,
-      path:"/admin/orders"
+      path: "/admin/orders",
+      permission: "orders:read",
     },
-     {
-      name:"Delivery Partner",
+    {
+      name: "Delivery Partner",
       icon: ClipboardList,
-      path:"/admin/deliverypartner"
-    }
-  
+      path: "/admin/deliverypartner",
+      permission: "delivery-partner:read",
+    },
   ];
+
+  // Permission ke according menu filter karna
+  const filteredMenuItems = menuItems.filter((item) => {
+    // Dashboard sabhi users ko dikhega
+    if (item.permission === null) {
+      return true;
+    }
+
+    // Super admin ko saare menus dikhenge
+    if (role === "super_admin") {
+      return true;
+    }
+
+    // Baaki users ko sirf read permission wale menus
+    return permissions.includes(item.permission);
+  });
 
   const logoutHandler = async () => {
     try {
@@ -147,7 +182,7 @@ const Sidebar = () => {
 
         {/* Navigation */}
         <nav className="flex flex-col gap-1.5">
-          {menuItems.map((item) => {
+          {filteredMenuItems.map((item) => {
             const Icon = item.icon;
 
             const isActive =
@@ -217,8 +252,6 @@ const Sidebar = () => {
 
             <span>Logout</span>
           </button>
-
-         
         </div>
       </aside>
 
