@@ -136,6 +136,8 @@ const login = async (req, res) => {
       status: true,
       user: {
         id: user._id,
+        email:user.email,
+        name:user.firstName,
         role: userRole.role.name,
         permissions: userRole.role.permissions
       }
