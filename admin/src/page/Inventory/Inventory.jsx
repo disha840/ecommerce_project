@@ -1,11 +1,13 @@
 
 
+
 import { useEffect, useState } from "react";
 import CreateInventory from "../../components/Inventory/CreateInventory";
 import api from "../../api";
 import { useSelector } from "react-redux";
 import { Navigate, useNavigate } from "react-router-dom";
 import {
+  FiSearch,
   FiEye,
   FiEdit2,
   FiTrash2,
@@ -41,61 +43,100 @@ const Inventory = () => {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteInventoryId, setDeleteInventoryId] = useState(null);
 
-  // GET INVENTORIES WITH PAGINATION
-  const getInventories = async (page = 1, showLoader = true) => {
+  // GET INVENTORIES + SEARCH + PAGINATION
+  const getInventories = async (page = 1, searchValue = search) => {
     try {
-      if (showLoader) {
-        setLoading(true);
+      setLoading(true);
+
+      let response;
+
+      // SEARCH API
+      if (searchValue.trim()) {
+        response = await api.get("/inventory/search-inventory", {
+          params: {
+            search: searchValue,
+            page: page,
+            limit: limit,
+          },
+        });
       }
 
-      const response = await api.get(
-        `/inventory/getinventories?page=${page}`
-      );
+      // NORMAL API
+      else {
+        response = await api.get("/inventory/getinventories", {
+          params: {
+            page: page,
+            limit: limit,
+          },
+        });
+      }
 
       const data = response.data;
 
-      // If current page becomes invalid, fetch last available page
-      if (page > data.totalPages && data.totalPages > 0) {
-        await getInventories(data.totalPages, showLoader);
+      // LAST PAGE CHECK
+      if (data.totalPages > 0 && page > data.totalPages) {
+        setCurrentPage(data.totalPages);
         return;
       }
 
       setInventories(data.inventories || []);
-      setCurrentPage(Number(data.currentPage) || page);
-      setTotalPages(Number(data.totalPages) || 1);
-      setTotalInventories(Number(data.totalInventories) || 0);
+
+      setTotalInventories(
+        Number(data.totalInventories) || 0
+      );
+
+      setTotalPages(
+        Number(data.totalPages) || 1
+      );
+
+      setCurrentPage(
+        Number(data.currentPage) || page
+      );
 
     } catch (error) {
-      console.log("Get Inventory Error:", error);
+      console.log("Get Inventory Error:", error.response?.data || error.message);
 
       toast.error(
         error.response?.data?.message || "Failed to fetch inventories"
       );
+
+      setInventories([]);
+      setTotalInventories(0);
+      setTotalPages(1);
+
     } finally {
-      if (showLoader) {
-        setLoading(false);
-      }
+      setLoading(false);
     }
   };
 
-  // INITIAL FETCH
+  // SEARCH + PAGINATION API CALL WITH DEBOUNCE
   useEffect(() => {
-    getInventories(1);
-  }, []);
+    const timer = setTimeout(() => {
+      getInventories(currentPage, search);
+    }, 400);
+
+    return () => clearTimeout(timer);
+  }, [search, currentPage]);
+
+  // SEARCH HANDLER
+  const handleSearch = (e) => {
+    setSearch(e.target.value);
+    setCurrentPage(1);
+  };
 
   // PREVIOUS PAGE
-  function handlePreviousPage() {
+  const handlePreviousPage = () => {
     if (currentPage > 1) {
-      getInventories(currentPage - 1, false);
+      setCurrentPage((prev) => prev - 1);
     }
-  }
+  };
 
   // NEXT PAGE
-  function handleNextPage() {
+  const handleNextPage = () => {
     if (currentPage < totalPages) {
-      getInventories(currentPage + 1, false);
+      setCurrentPage((prev) => prev + 1);
     }
-  }
+  };
 
   // OPEN CREATE INVENTORY FORM
   const handleCreateInventory = () => {
@@ -113,7 +154,7 @@ const Inventory = () => {
   const handleCloseForm = () => {
     setShowCreateInventory(false);
     setSelectedInventory(null);
-    getInventories(currentPage);
+    getInventories(currentPage, search);
   };
 
   // VIEW INVENTORY DETAILS
@@ -155,7 +196,9 @@ const Inventory = () => {
           ? currentPage - 1
           : currentPage;
 
-      await getInventories(pageToLoad);
+      setCurrentPage(pageToLoad);
+
+      await getInventories(pageToLoad, search);
 
     } catch (error) {
       console.log("Delete Inventory Error:", error);
@@ -167,11 +210,6 @@ const Inventory = () => {
       setDeleting(false);
     }
   };
-
-  // SEARCH INVENTORY
-  const filteredInventories = inventories.filter((item) =>
-    item.product?.name?.toLowerCase().includes(search.toLowerCase())
-  );
 
   // STATISTICS
   const totalInventory = totalInventories;
@@ -216,7 +254,6 @@ const Inventory = () => {
 
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
 
-            {/* Modal Header */}
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-xl font-bold text-[#102A43]">
                 Delete Inventory
@@ -232,7 +269,6 @@ const Inventory = () => {
               </button>
             </div>
 
-            {/* Modal Content */}
             <div className="mb-6">
               <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-100">
                 <FiTrash2 className="text-2xl text-red-600" />
@@ -244,7 +280,6 @@ const Inventory = () => {
               </p>
             </div>
 
-            {/* Modal Actions */}
             <div className="flex justify-end gap-3">
 
               <button
@@ -307,13 +342,22 @@ const Inventory = () => {
       {/* SEARCH AND CREATE INVENTORY */}
       <div className="mb-5 flex flex-col gap-4 rounded-2xl border border-[#D9E8EF] bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
 
-        <input
-          type="text"
-          placeholder="Search product by name..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="w-full max-w-md rounded-xl border border-[#D9E8EF] bg-[#F8FCFD] px-4 py-3 text-sm outline-none focus:border-[#22B8CF] focus:ring-2 focus:ring-[#D7F2F6]"
-        />
+        <div className="relative w-full max-w-md">
+
+          <FiSearch
+            className="absolute left-4 top-1/2 -translate-y-1/2 text-[#087F95]"
+            size={18}
+          />
+
+          <input
+            type="text"
+            placeholder="Search product, variant or store..."
+            value={search}
+            onChange={handleSearch}
+            className="w-full rounded-xl border border-[#D9E8EF] bg-[#F8FCFD] py-3 pl-11 pr-4 text-sm outline-none focus:border-[#22B8CF] focus:ring-2 focus:ring-[#D7F2F6]"
+          />
+
+        </div>
 
         {permissions.includes("inventory:create") && (
           <button
@@ -336,7 +380,7 @@ const Inventory = () => {
           </h2>
 
           <p className="mt-1 text-sm text-[#627D98]">
-            {filteredInventories.length} product(s) found
+            {totalInventories} product(s) found
           </p>
         </div>
 
@@ -372,7 +416,7 @@ const Inventory = () => {
                     Loading inventories...
                   </td>
                 </tr>
-              ) : filteredInventories.length === 0 ? (
+              ) : inventories.length === 0 ? (
                 <tr>
                   <td colSpan="6" className="px-5 py-16 text-center">
 
@@ -385,13 +429,15 @@ const Inventory = () => {
                     </h3>
 
                     <p className="mt-1 text-sm text-[#627D98]">
-                      Your inventory will appear here.
+                      {search
+                        ? "No inventory matches your search."
+                        : "Your inventory will appear here."}
                     </p>
 
                   </td>
                 </tr>
               ) : (
-                filteredInventories.map((item) => (
+                inventories.map((item) => (
                   <tr
                     key={item._id}
                     className="border-t border-[#D9E8EF] transition hover:bg-[#F8FCFD]"
@@ -495,7 +541,7 @@ const Inventory = () => {
           </table>
         </div>
 
-        {/* PAGINATION - SAME UI AS BRAND */}
+        {/* PAGINATION */}
         {totalInventories > 0 && (
           <div className="flex flex-col items-center justify-between gap-3 border-t border-[#D9E8EF] px-5 py-4 sm:flex-row">
 
@@ -530,7 +576,7 @@ const Inventory = () => {
               <button
                 type="button"
                 onClick={handleNextPage}
-                disabled={currentPage === totalPages}
+                disabled={currentPage >= totalPages}
                 title="Next Page"
                 className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-[#D9E8EF] bg-white text-[#087F95] transition hover:bg-[#D7F2F6] disabled:cursor-not-allowed disabled:opacity-40"
               >
