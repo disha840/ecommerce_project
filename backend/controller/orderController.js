@@ -2039,6 +2039,137 @@ const deleteOrder = async (req, res) => {
 };
 
 
+const searchOrder = async (req, res) => {
+    try {
+        const search = req.query.search || "";
+        const page = Math.max(1, Number(req.query.page) || 1);
+        const limit = 5;
+        const skip = (page - 1) * limit;
+
+        let filter = {
+            isDeleted: false
+        };
+
+        // Search customer
+        const users = await mongoose.model("User").find({
+            $or: [
+                { firstName: { $regex: search, $options: "i" } },
+                { lastName: { $regex: search, $options: "i" } },
+                { email: { $regex: search, $options: "i" } }
+            ]
+        }).distinct("_id");
+
+        // Search store
+        const stores = await Store.find({
+            name: { $regex: search, $options: "i" }
+        }).distinct("_id");
+
+        // Role based filter
+        if (req.user.role === "store_manager") {
+            const assignedStores = await Store.find({
+                manager: req.user.id
+            }).distinct("_id");
+
+            filter.store = { $in: assignedStores };
+        }
+
+        if (req.user.role === "delivery_partner") {
+            const deliveryPartner = await DeliveryPartner.findOne({
+                user: req.user.id
+            }).select("_id");
+
+            if (!deliveryPartner) {
+                return res.status(200).json({
+                    success: true,
+                    orders: [],
+                    totalOrders: 0,
+                    totalPages: 0,
+                    currentPage: page
+                });
+            }
+
+            filter.deliveryPartner = deliveryPartner._id;
+        }
+
+        // Search filter
+        if (search.trim()) {
+            filter.$or = [
+                { orderNumber: { $regex: search, $options: "i" } },
+                { user: { $in: users } },
+                { store: { $in: stores } }
+            ];
+        }
+
+        const totalOrders = await Order.countDocuments(filter);
+
+        const orders = await Order.find(filter)
+            .populate("user", "firstName lastName email phone")
+            .populate("store", "name")
+            .populate({
+                path: "address",
+                model: "UserAddress"
+            })
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limit)
+            .lean();
+
+        const orderIds = orders.map(order => order._id);
+
+        const orderItems = await OrderItem.find({
+            order: { $in: orderIds }
+        })
+            .populate("product", "name")
+            .populate("variant", "name variantName sku")
+            .lean();
+
+        const itemsMap = {};
+
+        orderItems.forEach(item => {
+            const orderId = item.order.toString();
+
+            if (!itemsMap[orderId]) {
+                itemsMap[orderId] = [];
+            }
+
+            itemsMap[orderId].push({
+                ...item,
+                productName: item.productName || item.product?.name || "Product",
+                variantName:
+                    item.variantName ||
+                    item.variant?.variantName ||
+                    item.variant?.name ||
+                    "",
+                sku: item.sku || item.variant?.sku || ""
+            });
+        });
+
+        const formattedOrders = orders.map(order => ({
+            ...order,
+            items: itemsMap[order._id.toString()] || []
+        }));
+
+        return res.status(200).json({
+            success: true,
+            message: "Orders searched successfully",
+            orders: formattedOrders,
+            totalOrders,
+            totalPages: Math.ceil(totalOrders / limit),
+            currentPage: page,
+            limit
+        });
+
+    } catch (error) {
+        console.log("Search order error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: error.message || "Failed to search orders"
+        });
+    }
+};
+
+
 module.exports = {
     placeOrder,
     getAllOrders,
@@ -2050,6 +2181,7 @@ module.exports = {
     verifyOnlinePayment,
     getSingleOrder,
     cancelOrder,
-    deleteOrder
+    deleteOrder,
+    searchOrder
 };
 

@@ -12,7 +12,8 @@ const {
     showFeaturedProducts,
     deleteProduct,
     showProductsBySubcategory,
-     changeProductStatus
+     changeProductStatus,
+      searchProduct
 } = require("../controller/productController");
 
 router.post(
@@ -68,6 +69,13 @@ router.patch(
   auth,
   checkPermission("product", "update"),
   changeProductStatus
+);
+
+router.get(
+  "/search-product",
+  auth,
+  checkPermission("product", "read"),
+  searchProduct
 );
 
 module.exports = router;

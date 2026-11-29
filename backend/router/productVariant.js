@@ -11,7 +11,8 @@ const {
   updateProductVariant,
   viewVariant,
   getAllVariants,
-   changeVariantStatus
+   changeVariantStatus,
+   searchProductVariant
 } = require("../controller/variantController");
 
 const router = express.Router();
@@ -23,6 +24,13 @@ router.post(
   createProductVariant
 );
 
+
+router.get(
+  "/search-variant",
+  auth,
+  checkPermission("product", "read"),
+  searchProductVariant
+);
 router.get(
   "/getproductvariants",
   auth,

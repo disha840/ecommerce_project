@@ -411,6 +411,73 @@ const updateDeliveryPartnerLocation = async (req, res) => {
     }
 };
 
+const searchDeliveryPartners = async (req, res) => {
+    try {
+        const search = req.query.search?.trim() || "";
+        const page = Math.max(1, Number(req.query.page) || 1);
+        const limit = 5;
+        const skip = (page - 1) * limit;
+        const status = req.query.status || "";
+
+        const query = {};
+
+        // STATUS FILTER
+        if (["active", "inactive", "blocked"].includes(status)) {
+            query.status = status;
+        }
+
+        // SEARCH
+        if (search) {
+            const regex = new RegExp(
+                search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+                "i"
+            );
+
+            const matchingUsers = await User.find({
+                $or: [
+                    { firstName: regex },
+                    { lastName: regex },
+                    { email: regex },
+                    { phone: regex }
+                ]
+            }).distinct("_id");
+
+            query.$or = [
+                { vehicleType: regex },
+                { vehicleNumber: regex },
+                { drivingLicenseNumber: regex },
+                { user: { $in: matchingUsers } }
+            ];
+        }
+
+        const totalPartners = await DeliveryPartner.countDocuments(query);
+
+        const deliveryPartners = await DeliveryPartner.find(query)
+            .populate("user", "firstName lastName email phone")
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limit);
+
+        return res.status(200).json({
+            success: true,
+            message: "Delivery partners searched successfully",
+            deliveryPartners,
+            totalPartners,
+            currentPage: page,
+            totalPages: Math.ceil(totalPartners / limit),
+            limit
+        });
+
+    } catch (error) {
+        console.error("Search Delivery Partners Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to search delivery partners"
+        });
+    }
+};
 
 
-module.exports={addDeliveryPartner,getAllDeliveryPartnerUsers,getAllDeliveryPartners,getMyDeliveryPartnerProfile,getAvailableDeliveryPartners,toggleDeliveryPartnerStatus,updateDeliveryPartnerLocation}
+
+module.exports={addDeliveryPartner,getAllDeliveryPartnerUsers,getAllDeliveryPartners,getMyDeliveryPartnerProfile,getAvailableDeliveryPartners,toggleDeliveryPartnerStatus,updateDeliveryPartnerLocation,searchDeliveryPartners}

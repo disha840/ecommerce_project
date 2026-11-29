@@ -490,5 +490,56 @@ const changeVariantStatus = async (req, res) => {
   }
 };
 
+const searchProductVariant = async (req, res) => {
+  try {
+    const search = req.query.search || "";
+    const page = Number(req.query.page) || 1;
+    const limit = 5;
+    const skip = (page - 1) * limit;
 
-module.exports = { createProductVariant,getProductVariants,deleteProductVariant,getVariants,getOneVariant,updateProductVariant ,viewVariant,getAllVariants,changeVariantStatus};
+    // Search parent products
+    const products = await Product.find({
+      name: { $regex: search, $options: "i" }
+    }).distinct("_id");
+
+    // Search variants
+    const filter = search
+      ? {
+          $or: [
+            { name: { $regex: search, $options: "i" } },
+            { sku: { $regex: search, $options: "i" } },
+            { barcode: { $regex: search, $options: "i" } },
+            { product: { $in: products } }
+          ]
+        }
+      : {};
+
+    const totalVariants = await ProductVariant.countDocuments(filter);
+
+    const variants = await ProductVariant.find(filter)
+      .populate("product", "name")
+      .sort({ _id: -1 })
+      .skip(skip)
+      .limit(limit);
+
+    return res.status(200).json({
+      success: true,
+      variants,
+      currentPage: page,
+      totalPages: Math.ceil(totalVariants / limit),
+      totalVariants
+    });
+
+  } catch (error) {
+    console.log("Search product variant error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to search product variants",
+      error: error.message
+    });
+  }
+};
+
+
+module.exports = { createProductVariant,getProductVariants,deleteProductVariant,getVariants,getOneVariant,updateProductVariant ,viewVariant,getAllVariants,changeVariantStatus,searchProductVariant};

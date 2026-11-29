@@ -473,6 +473,67 @@ const changeProductStatus = async (req, res) => {
 };
 
 
+const searchProduct = async (req, res) => {
+  try {
+    const search = req.query.search || "";
+    const page = Number(req.query.page) || 1;
+    const limit = 5;
+    const skip = (page - 1) * limit;
+
+    // Search category, subcategory and brand
+    const categories = await Category.find({
+      name: { $regex: search, $options: "i" }
+    }).distinct("_id");
+
+    const subcategories = await Subcategory.find({
+      name: { $regex: search, $options: "i" }
+    }).distinct("_id");
+
+    const brands = await Brand.find({
+      name: { $regex: search, $options: "i" }
+    }).distinct("_id");
+
+    // Product filter
+    const filter = search
+      ? {
+          $or: [
+            { name: { $regex: search, $options: "i" } },
+            { category: { $in: categories } },
+            { subcategory: { $in: subcategories } },
+            { brand: { $in: brands } }
+          ]
+        }
+      : {};
+
+    const totalProducts = await Product.countDocuments(filter);
+
+    const products = await Product.find(filter)
+      .populate("category", "name")
+      .populate("subcategory", "name")
+      .populate("brand", "name")
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit);
+
+    return res.status(200).json({
+      success: true,
+      products,
+      currentPage: page,
+      totalPages: Math.ceil(totalProducts / limit),
+      totalProducts
+    });
+
+  } catch (error) {
+    console.log("Search product error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to search products",
+      error: error.message
+    });
+  }
+};
+
 module.exports = {
   createProduct,
   showProducts,
@@ -481,5 +542,6 @@ module.exports = {
   deleteProduct,
   showProductsBySubcategory,
   showFeaturedProducts,
-  changeProductStatus
+  changeProductStatus,
+  searchProduct
 };

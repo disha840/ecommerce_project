@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { placeOrder ,getAllOrders ,getMyOrders,createOrder,assignDeliveryPartner,verifyDeliveryOtp,verifyOnlinePayment,PlaceOnlineOrder,getSingleOrder,cancelOrder,deleteOrder} =require("../controller/orderController")
+const { placeOrder ,getAllOrders ,getMyOrders,createOrder,assignDeliveryPartner,verifyDeliveryOtp,verifyOnlinePayment,PlaceOnlineOrder,getSingleOrder,cancelOrder,deleteOrder,searchOrder} =require("../controller/orderController")
 const auth = require("../middleware/authMiddleware");
 const checkPermission = require("../middleware/permissions");
 
@@ -16,6 +16,13 @@ router.post(
     "/create-online-order",
     auth,
     PlaceOnlineOrder
+);
+
+router.get(
+    "/search-order",
+    auth,
+    checkPermission("order", "read"),
+    searchOrder
 );
 router.post(
     "/verify-online-payment",

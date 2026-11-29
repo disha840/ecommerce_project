@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const {addDeliveryPartner,getAllDeliveryPartnerUsers, getAllDeliveryPartners, getAvailableDeliveryPartners,toggleDeliveryPartnerStatus,updateDeliveryPartnerLocation}=require("../controller/deliveryPartner")
+const {addDeliveryPartner,getAllDeliveryPartnerUsers, getAllDeliveryPartners, getAvailableDeliveryPartners,toggleDeliveryPartnerStatus,updateDeliveryPartnerLocation, searchDeliveryPartners}=require("../controller/deliveryPartner")
 
 const auth = require("../middleware/authMiddleware");
 const checkPermission = require("../middleware/permissions");
@@ -20,6 +20,14 @@ router.get(
     checkPermission("delivery-partner", "read"),
     getAllDeliveryPartnerUsers
 );
+
+router.get(
+    "/search-delivery-partners",
+    auth,
+    checkPermission("deliveryPartner", "read"),
+    searchDeliveryPartners
+);
+
 
 router.get(
     "/all",
