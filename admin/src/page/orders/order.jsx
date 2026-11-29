@@ -1,4 +1,4 @@
-i
+
 import React, { useState, useEffect } from "react";
 import api from "../../api";
 import { Navigate } from "react-router-dom";
@@ -20,7 +20,7 @@ const Orders = () => {
 
   // Pagination States
   const [currentPage, setCurrentPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
+  const [totalPages, setTotalPages] = useState(0);
   const [totalOrders, setTotalOrders] = useState(0);
 
   const limit = 5;
@@ -68,11 +68,9 @@ const Orders = () => {
 
       setData(response.data.orders || []);
 
-      const pagination = response.data.pagination;
-
       setTotalOrders(response.data.totalOrders || 0);
-      setTotalPages(Math.max(1, pagination?.totalPages || 1));
-      setCurrentPage(pagination?.currentPage || page);
+      setTotalPages(response.data.totalPages || 0);
+      setCurrentPage(response.data.currentPage || page);
 
       if (isDeliveryPartner) {
         setRevenueSummary(
@@ -551,7 +549,7 @@ const Orders = () => {
               {" - "}
               {Math.min(currentPage * limit, totalOrders)}
               {" of "}
-              {totalOrders} orders
+              {totalOrders} items
             </p>
 
             <div className="flex items-center gap-3">
