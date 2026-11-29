@@ -36,54 +36,92 @@ const Subcategory = () => {
   const [totalPages, setTotalPages] = useState(1);
   const [totalSubcategories, setTotalSubcategories] = useState(0);
 
-  // GET SUBCATEGORIES WITH PAGINATION
-  async function getdata(pageNumber = page) {
+  // GET SUBCATEGORIES
+  async function getdata(pageNumber = page, searchValue = search) {
     try {
-      const response = await api.get(
-        "/subcategory/showsubcategories",
-        {
-          params: {
-            page: pageNumber,
-            limit: limit,
-          },
-        }
-      );
+      let response;
+
+      // SEARCH API
+      if (searchValue.trim()) {
+        response = await api.get(
+          "/subcategory/search-subcategory",
+          {
+            params: {
+              search: searchValue,
+              page: pageNumber,
+              limit: limit,
+            },
+          }
+        );
+      } 
+      // NORMAL API
+      else {
+        response = await api.get(
+          "/subcategory/showsubcategories",
+          {
+            params: {
+              page: pageNumber,
+              limit: limit,
+            },
+          }
+        );
+      }
 
       const subcategories = response.data.subcategory || [];
+
+      const pagination = response.data.pagination;
+
+      // LAST PAGE CHECK
+      if (pagination?.totalPages > 0 && pageNumber > pagination.totalPages) {
+        getdata(pagination.totalPages, searchValue);
+        return;
+      }
 
       setData(subcategories);
 
       setTotalSubcategories(
-        response.data.pagination?.totalSubcategories || 0
+        pagination?.totalSubcategories || 0
       );
 
       setTotalPages(
-        response.data.pagination?.totalPages || 1
+        pagination?.totalPages || 1
       );
 
       setPage(pageNumber);
       setError("");
+
     } catch (error) {
       console.log(error.response?.data || error.message);
       setError("Failed to load subcategories");
     }
   }
 
+  // SEARCH + PAGINATION API CALL
   useEffect(() => {
-    getdata(1);
-  }, []);
+    const timer = setTimeout(() => {
+      getdata(page, search);
+    }, 400);
+
+    return () => clearTimeout(timer);
+  }, [search, page]);
+
+  // SEARCH HANDLER
+  function handleSearch(e) {
+    setSearch(e.target.value);
+    setPage(1);
+  }
 
   // PREVIOUS PAGE
   function handlePrevious() {
     if (page > 1) {
-      getdata(page - 1);
+      setPage((prev) => prev - 1);
     }
   }
 
   // NEXT PAGE
   function handleNext() {
     if (page < totalPages) {
-      getdata(page + 1);
+      setPage((prev) => prev + 1);
     }
   }
 
@@ -91,16 +129,11 @@ const Subcategory = () => {
   async function handleToggleStatus(id) {
     try {
       await api.patch(`/subcategory/change-status/${id}`);
-      getdata(page);
+      getdata(page, search);
     } catch (error) {
       console.log(error.response?.data || error.message);
     }
   }
-
-  // SEARCH SUBCATEGORIES
-  const filteredData = data.filter((item) =>
-    item.name?.toLowerCase().includes(search.toLowerCase())
-  );
 
   // VIEW SUBCATEGORY
   function viewHandler(id) {
@@ -120,7 +153,7 @@ const Subcategory = () => {
 
     setDeleting(false);
     setDeleteId(null);
-    getdata(nextPage);
+    getdata(nextPage, search);
   }
 
   // PAGE ACCESS
@@ -139,7 +172,7 @@ const Subcategory = () => {
       {showModal && (
         <AddSubcategory
           onClose={() => setShowModal(false)}
-          getdata={() => getdata(page)}
+          getdata={() => getdata(page, search)}
         />
       )}
 
@@ -159,7 +192,7 @@ const Subcategory = () => {
       {edit && (
         <AddSubcategory
           onClose={closeEditModal}
-          getdata={() => getdata(page)}
+          getdata={() => getdata(page, search)}
           editData={editData}
         />
       )}
@@ -228,7 +261,7 @@ const Subcategory = () => {
           <input
             type="text"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={handleSearch}
             placeholder="Search subcategory by name..."
             className="w-full rounded-xl border border-[#D9E8EF] bg-[#F8FCFD] py-3 pl-11 pr-4 text-sm text-[#102A43] outline-none placeholder:text-[#829AB1] focus:border-[#22B8CF] focus:ring-2 focus:ring-[#D7F2F6]"
           />
@@ -300,7 +333,7 @@ const Subcategory = () => {
             </thead>
 
             <tbody>
-              {filteredData.length === 0 ? (
+              {data.length === 0 ? (
                 <tr>
                   <td
                     colSpan="7"
@@ -312,7 +345,7 @@ const Subcategory = () => {
                   </td>
                 </tr>
               ) : (
-                filteredData.map((item, index) => (
+                data.map((item, index) => (
                   <tr
                     key={item._id}
                     className="border-t border-[#EAF2F5] transition hover:bg-[#F4FBFC]"

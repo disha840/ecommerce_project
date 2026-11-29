@@ -11,6 +11,7 @@ import {
   FiTrash2,
   FiChevronLeft,
   FiChevronRight,
+  FiSearch,
 } from "react-icons/fi";
 
 const Product = () => {
@@ -36,14 +37,33 @@ const Product = () => {
 
   const navigate = useNavigate();
 
-  // GET PRODUCTS WITH PAGINATION
-  async function getProducts(page = 1) {
+  // GET PRODUCTS WITH SEARCH AND PAGINATION
+  async function getProducts(page = currentPage, searchValue = search) {
     try {
+      setLoading(true);
       setErrorMessage("");
 
-      const response = await api.get(
-        `/products/showproducts?page=${page}&limit=${limit}`
-      );
+      let response;
+
+      // SEARCH API
+      if (searchValue.trim()) {
+        response = await api.get("/products/search-product", {
+          params: {
+            search: searchValue,
+            page,
+            limit,
+          },
+        });
+      }
+      // NORMAL API
+      else {
+        response = await api.get("/products/showproducts", {
+          params: {
+            page,
+            limit,
+          },
+        });
+      }
 
       const productList =
         response.data.products ||
@@ -56,10 +76,9 @@ const Product = () => {
       const total = pagination.totalProducts ?? productList.length;
       const pages = Math.max(1, pagination.totalPages || 1);
 
-      // If current page becomes empty after deleting the last product,
-      // fetch the previous available page.
+      // LAST PAGE CHECK
       if (page > pages && total > 0) {
-        await getProducts(pages);
+        await getProducts(pages, searchValue);
         return;
       }
 
@@ -79,15 +98,26 @@ const Product = () => {
     }
   }
 
+  // SEARCH + PAGINATION API CALL
   useEffect(() => {
-    getProducts(1);
-  }, []);
+    const timer = setTimeout(() => {
+      getProducts(currentPage, search);
+    }, 400);
+
+    return () => clearTimeout(timer);
+  }, [search, currentPage]);
+
+  // SEARCH HANDLER
+  function handleSearch(e) {
+    setSearch(e.target.value);
+    setCurrentPage(1);
+  }
 
   // CHANGE PRODUCT STATUS
   const handleStatusChange = async (id) => {
     try {
       await api.patch(`/products/change-status/${id}`);
-      getProducts(currentPage);
+      getProducts(currentPage, search);
     } catch (error) {
       console.log("Change product status error:", error.message);
     }
@@ -96,13 +126,13 @@ const Product = () => {
   // PAGINATION HANDLERS
   const handlePreviousPage = () => {
     if (currentPage > 1) {
-      getProducts(currentPage - 1);
+      setCurrentPage((prev) => prev - 1);
     }
   };
 
   const handleNextPage = () => {
     if (currentPage < totalPages) {
-      getProducts(currentPage + 1);
+      setCurrentPage((prev) => prev + 1);
     }
   };
 
@@ -116,11 +146,8 @@ const Product = () => {
     return value;
   }
 
-  const filteredProducts = products.filter((product) =>
-    (product.name || "")
-      .toLowerCase()
-      .includes(search.toLowerCase().trim())
-  );
+  // BACKEND SEARCH RESULTS
+  const filteredProducts = products;
 
   const activeProducts = products.filter(
     (product) => product.isActive === true
@@ -133,7 +160,11 @@ const Product = () => {
   }
 
   // PAGE ACCESS
-  if (!user?.permissions?.some((permission) => permission.includes("products"))) {
+  if (
+    !user?.permissions?.some((permission) =>
+      permission.includes("products")
+    )
+  ) {
     return <Navigate to="/admin/dashboard" replace />;
   }
 
@@ -144,7 +175,7 @@ const Product = () => {
       {showModal && (
         <AddProduct
           onClose={() => setShowModal(false)}
-          onCreated={() => getProducts(1)}
+          onCreated={() => getProducts(1, search)}
         />
       )}
 
@@ -156,7 +187,16 @@ const Product = () => {
             setShowDelete(false);
             setDeleteId(null);
           }}
-          onDeleted={() => getProducts(currentPage)}
+          onDeleted={() => {
+            const nextPage =
+              products.length === 1 && currentPage > 1
+                ? currentPage - 1
+                : currentPage;
+
+            setShowDelete(false);
+            setDeleteId(null);
+            getProducts(nextPage, search);
+          }}
         />
       )}
 
@@ -169,7 +209,7 @@ const Product = () => {
           }}
           product={productInfo}
           onCreated={async () => {
-            await getProducts(currentPage);
+            await getProducts(currentPage, search);
             setEditProduct(false);
             setProductInfo(null);
           }}
@@ -203,13 +243,21 @@ const Product = () => {
 
       {/* Search and Add */}
       <div className="mb-5 flex flex-col items-stretch justify-between gap-4 rounded-2xl border border-[#D9E8EF] bg-white p-4 shadow-sm sm:flex-row sm:items-center">
-        <input
-          type="text"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search product by name..."
-          className="w-full max-w-md rounded-xl border border-[#D9E8EF] bg-[#F8FCFD] px-4 py-3 text-sm outline-none focus:border-[#22B8CF] focus:ring-2 focus:ring-[#D7F2F6]"
-        />
+
+        <div className="relative w-full max-w-md">
+          <FiSearch
+            className="absolute left-4 top-1/2 -translate-y-1/2 text-[#087F95]"
+            size={18}
+          />
+
+          <input
+            type="text"
+            value={search}
+            onChange={handleSearch}
+            placeholder="Search product by name..."
+            className="w-full rounded-xl border border-[#D9E8EF] bg-[#F8FCFD] py-3 pl-11 pr-4 text-sm outline-none focus:border-[#22B8CF] focus:ring-2 focus:ring-[#D7F2F6]"
+          />
+        </div>
 
         {permissions.includes("products:create") && (
           <button
@@ -224,15 +272,18 @@ const Product = () => {
 
       {/* Product Table */}
       <div className="overflow-hidden rounded-2xl border border-[#D9E8EF] bg-white shadow-sm">
+
         <div className="border-b border-[#D9E8EF] p-5">
           <h2 className="text-lg font-semibold">All Products</h2>
+
           <p className="mt-1 text-sm text-[#627D98]">
-            {filteredProducts.length} product(s) found
+            {filteredProducts.length} product(s) found on this page
           </p>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
+
             <thead className="bg-[#EAF7FA]">
               <tr>
                 {[
@@ -268,11 +319,13 @@ const Product = () => {
               ) : errorMessage ? (
                 <tr>
                   <td colSpan="8" className="px-5 py-12 text-center">
-                    <p className="mb-4 text-[#087F95]">{errorMessage}</p>
+                    <p className="mb-4 text-[#087F95]">
+                      {errorMessage}
+                    </p>
 
                     <button
                       type="button"
-                      onClick={() => getProducts(currentPage)}
+                      onClick={() => getProducts(currentPage, search)}
                       className="rounded-lg bg-[#087F95] px-4 py-2 text-white hover:bg-[#066779]"
                     >
                       Try Again
@@ -403,9 +456,10 @@ const Product = () => {
           </table>
         </div>
 
-        {/* PAGINATION - SAME AS BRAND */}
+        {/* PAGINATION */}
         {totalProducts > 0 && (
           <div className="flex flex-col items-center justify-between gap-3 border-t border-[#D9E8EF] px-5 py-4 sm:flex-row">
+
             <p className="text-sm text-[#627D98]">
               Showing{" "}
               {(currentPage - 1) * limit + 1}
@@ -416,6 +470,7 @@ const Product = () => {
             </p>
 
             <div className="flex items-center gap-3">
+
               <button
                 type="button"
                 onClick={handlePreviousPage}
@@ -439,9 +494,11 @@ const Product = () => {
               >
                 <FiChevronRight size={22} />
               </button>
+
             </div>
           </div>
         )}
+
       </div>
     </div>
   );
