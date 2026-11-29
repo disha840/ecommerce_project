@@ -132,17 +132,27 @@ const createInventory = async (req, res) => {
 
 const getInventories = async (req, res) => {
     try {
+        // PAGINATION
+        const page = parseInt(req.query.page) || 1;
+        const limit = 5;
+        const skip = (page - 1) * limit;
+
         // FETCH ALL STORES
         const stores = await Store.find()
             .select("name code address status")
             .sort({ createdAt: -1 });
 
-        // FETCH ALL INVENTORIES
+        // TOTAL INVENTORY COUNT
+        const totalInventories = await Inventory.countDocuments();
+
+        // FETCH PAGINATED INVENTORIES
         const inventories = await Inventory.find()
             .populate("store", "name code")
             .populate("product", "name category brand")
             .populate("variant", "name sku unit unitValue mrp sellingPrice")
-            .sort({ createdAt: -1 });
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limit);
 
         // INVENTORY SUMMARY
         const inventorySummary = await Inventory.aggregate([
@@ -224,7 +234,13 @@ const getInventories = async (req, res) => {
 
         return res.status(200).json({
             success: true,
+
+            // PAGINATION DATA
             count: inventories.length,
+            totalInventories,
+            currentPage: page,
+            totalPages: Math.ceil(totalInventories / limit),
+
             stores: result,
             inventories
         });
@@ -236,7 +252,6 @@ const getInventories = async (req, res) => {
         });
     }
 };
-
 
 const getAvailableStoreInventory = async (req, res) => {
     try {
