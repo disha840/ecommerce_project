@@ -129,16 +129,33 @@ const createProduct = async (req, res) => {
 
 const showProducts = async (req, res) => {
   try {
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+
+    const skip = (page - 1) * limit;
+
+    // Total products count
+    const totalProducts = await Product.countDocuments();
+
+    // Fetch paginated products
     const products = await Product.find()
       .populate("category", "name")
       .populate("subcategory", "name")
       .populate("brand", "name")
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit);
 
     return res.status(200).json({
       success: true,
       message: "Products fetched successfully",
       products,
+      pagination: {
+        currentPage: page,
+        totalPages: Math.ceil(totalProducts / limit),
+        totalProducts,
+        limit,
+      },
     });
 
   } catch (error) {

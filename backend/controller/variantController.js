@@ -130,14 +130,31 @@ const slug = name
 
 const getProductVariants = async (req, res) => {
   try {
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+
+    const skip = (page - 1) * limit;
+
+    // Total variants count
+    const totalVariants = await ProductVariant.countDocuments();
+
     const variants = await ProductVariant.find()
       .populate("product", "name")
-      .sort({ _id: -1 });
+      .sort({ _id: -1 })
+      .skip(skip)
+      .limit(limit);
 
     return res.status(200).json({
       success: true,
-      variants
+      variants,
+      pagination: {
+        currentPage: page,
+        totalPages: Math.ceil(totalVariants / limit),
+        totalVariants,
+        limit
+      }
     });
+
   } catch (error) {
     console.log(error);
 
@@ -147,7 +164,6 @@ const getProductVariants = async (req, res) => {
     });
   }
 };
-
 const deleteProductVariant = async (req, res) => {
   try {
     const id = req.params.id;

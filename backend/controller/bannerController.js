@@ -33,13 +33,27 @@ const Banner=require("../models/bannerModel")
 // Get All Banners
  const getBanners = async (req, res) => {
     try {
-        const banners = await Banner.find().sort({ createdAt: -1 });
+        const page = parseInt(req.query.page) || 1;
+        const limit = 5;
+
+        const skip = (page - 1) * limit;
+
+        const total = await Banner.countDocuments();
+
+        const banners = await Banner.find()
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limit);
 
         return res.status(200).json({
             success: true,
-            total: banners.length,
+            total,
+            currentPage: page,
+            totalPages: Math.ceil(total / limit),
+            limit,
             banners,
         });
+
     } catch (error) {
         return res.status(500).json({
             success: false,

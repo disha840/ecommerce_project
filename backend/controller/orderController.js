@@ -417,12 +417,180 @@ const placeOrder = async (req, res) => {
 // --------------------------------------------------
 
 
+// const getAllOrders = async (req, res) => {
+//     try {
+//         let filter = {};
+//         let revenueSummary = null;
+
+//         // Store manager ko sirf apne store ke orders dikhaye jayenge
+//         if (req.user.role === "store_manager") {
+//             const assignedStores = await Store.find({
+//                 manager: req.user.id
+//             }).distinct("_id");
+
+//             filter.store = { $in: assignedStores };
+//         }
+
+//         // Delivery partner ke assigned orders aur earnings
+//         if (req.user.role === "delivery_partner") {
+//             const deliveryPartner = await DeliveryPartner.findOne({
+//                 user: req.user.id
+//             }).select("_id");
+
+//             if (!deliveryPartner) {
+//                 return res.status(200).json({
+//                     success: true,
+//                     message: "No delivery partner found",
+//                     orders: [],
+//                     totalOrders: 0,
+//                     revenueSummary: {
+//                         totalEarnings: 0,
+//                         payableAmount: 0,
+//                         paidAmount: 0,
+//                         pendingAmount: 0,
+//                         completedDeliveries: 0,
+//                     },
+//                 });
+//             }
+
+//             filter.deliveryPartner = deliveryPartner._id;
+
+//             // Get delivery partner payout summary
+//             const payouts = await DeliveryPayout.find({
+//                 deliveryPartner: deliveryPartner._id,
+//             }).lean();
+
+//             const revenue = payouts.reduce(
+//                 (summary, payout) => {
+//                     const earning = Number(payout.totalEarning) || 0;
+
+//                     if (payout.payoutStatus === "paid") {
+//                         summary.paidAmount += earning;
+//                         summary.totalEarnings += earning;
+//                         summary.completedDeliveries += 1;
+//                     } else if (payout.payoutStatus === "pending") {
+//                         summary.pendingAmount += earning;
+//                         summary.payableAmount += earning;
+//                     }
+
+//                     return summary;
+//                 },
+//                 {
+//                     totalEarnings: 0,
+//                     payableAmount: 0,
+//                     paidAmount: 0,
+//                     pendingAmount: 0,
+//                     completedDeliveries: 0,
+//                 }
+//             );
+
+//             revenueSummary = {
+//                 totalEarnings: Number(revenue.totalEarnings.toFixed(2)),
+//                 payableAmount: Number(revenue.payableAmount.toFixed(2)),
+//                 paidAmount: Number(revenue.paidAmount.toFixed(2)),
+//                 pendingAmount: Number(revenue.pendingAmount.toFixed(2)),
+//                 completedDeliveries: revenue.completedDeliveries,
+//             };
+//         }
+
+//         const orders = await Order.find(filter)
+//             .populate("user", "firstName lastName email phone")
+//             .populate("store", "name")
+//             .populate({
+//                 path: "address",
+//                 model: "UserAddress",
+//             })
+//             .sort({ createdAt: -1 })
+//             .lean();
+
+//         if (!orders.length) {
+//             return res.status(200).json({
+//                 success: true,
+//                 message: "No orders found",
+//                 orders: [],
+//                 totalOrders: 0,
+//                 ...(revenueSummary && { revenueSummary }),
+//             });
+//         }
+
+//         const orderIds = orders.map((order) => order._id);
+
+//         const orderItems = await OrderItem.find({
+//             order: { $in: orderIds },
+//         })
+//             .populate({
+//                 path: "product",
+//                 select: "name image",
+//             })
+//             .populate({
+//                 path: "variant",
+//                 select: "name variantName sku",
+//             })
+//             .lean();
+
+//         const itemsMap = {};
+
+//         orderItems.forEach((item) => {
+//             const orderId = item.order.toString();
+
+//             if (!itemsMap[orderId]) {
+//                 itemsMap[orderId] = [];
+//             }
+
+//             itemsMap[orderId].push({
+//                 ...item,
+//                 productName:
+//                     item.productName ||
+//                     item.product?.name ||
+//                     "Product",
+//                 variantName:
+//                     item.variantName ||
+//                     item.variant?.variantName ||
+//                     item.variant?.name ||
+//                     "",
+//                 sku:
+//                     item.sku ||
+//                     item.variant?.sku ||
+//                     "",
+//             });
+//         });
+
+//         const formattedOrders = orders.map((order) => ({
+//             ...order,
+//             items: itemsMap[order._id.toString()] || [],
+//         }));
+
+//         return res.status(200).json({
+//             success: true,
+//             message: "Orders fetched successfully",
+//             totalOrders: formattedOrders.length,
+//             orders: formattedOrders,
+//             ...(revenueSummary && { revenueSummary }),
+//         });
+
+//     } catch (error) {
+//         console.log("Get all orders error:", error);
+
+//         return res.status(500).json({
+//             success: false,
+//             message: error.message || "Failed to fetch orders",
+//         });
+//     }
+// };
+
+
+
 const getAllOrders = async (req, res) => {
     try {
         let filter = {};
         let revenueSummary = null;
 
-        // Store manager ko sirf apne store ke orders dikhaye jayenge
+        // PAGINATION
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 10;
+        const skip = (page - 1) * limit;
+
+        // Store manager filter
         if (req.user.role === "store_manager") {
             const assignedStores = await Store.find({
                 manager: req.user.id
@@ -431,7 +599,7 @@ const getAllOrders = async (req, res) => {
             filter.store = { $in: assignedStores };
         }
 
-        // Delivery partner ke assigned orders aur earnings
+        // Delivery partner filter and earnings
         if (req.user.role === "delivery_partner") {
             const deliveryPartner = await DeliveryPartner.findOne({
                 user: req.user.id
@@ -443,6 +611,11 @@ const getAllOrders = async (req, res) => {
                     message: "No delivery partner found",
                     orders: [],
                     totalOrders: 0,
+                    pagination: {
+                        currentPage: page,
+                        totalPages: 0,
+                        limit
+                    },
                     revenueSummary: {
                         totalEarnings: 0,
                         payableAmount: 0,
@@ -493,6 +666,10 @@ const getAllOrders = async (req, res) => {
             };
         }
 
+        // TOTAL ORDERS COUNT
+        const totalOrders = await Order.countDocuments(filter);
+
+        // FETCH PAGINATED ORDERS
         const orders = await Order.find(filter)
             .populate("user", "firstName lastName email phone")
             .populate("store", "name")
@@ -501,6 +678,8 @@ const getAllOrders = async (req, res) => {
                 model: "UserAddress",
             })
             .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limit)
             .lean();
 
         if (!orders.length) {
@@ -508,11 +687,18 @@ const getAllOrders = async (req, res) => {
                 success: true,
                 message: "No orders found",
                 orders: [],
-                totalOrders: 0,
+                totalOrders,
+                pagination: {
+                    currentPage: page,
+                    totalPages: Math.ceil(totalOrders / limit),
+                    totalOrders,
+                    limit
+                },
                 ...(revenueSummary && { revenueSummary }),
             });
         }
 
+        // FETCH ITEMS ONLY FOR CURRENT PAGE ORDERS
         const orderIds = orders.map((order) => order._id);
 
         const orderItems = await OrderItem.find({
@@ -563,8 +749,14 @@ const getAllOrders = async (req, res) => {
         return res.status(200).json({
             success: true,
             message: "Orders fetched successfully",
-            totalOrders: formattedOrders.length,
+            totalOrders,
             orders: formattedOrders,
+            pagination: {
+                currentPage: page,
+                totalPages: Math.ceil(totalOrders / limit),
+                totalOrders,
+                limit
+            },
             ...(revenueSummary && { revenueSummary }),
         });
 
@@ -580,9 +772,10 @@ const getAllOrders = async (req, res) => {
 
 
 
-// --------------------------------------------------
-// GET MY ORDERS (CUSTOMER)
-// --------------------------------------------------
+
+// // --------------------------------------------------
+// // GET MY ORDERS (CUSTOMER)
+// // --------------------------------------------------
 
 const getMyOrders = async (req, res) => {
     try {
