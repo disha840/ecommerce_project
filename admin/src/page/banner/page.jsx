@@ -268,25 +268,7 @@ const Banner = () => {
 
             </div>
 
-            {/* SEARCH */}
-            <div className="rounded-2xl border border-[#D9E8EF] bg-white p-4 shadow-sm">
-                <div className="relative w-full sm:max-w-md">
-
-                    <FiSearch
-                        className="absolute left-3 top-1/2 -translate-y-1/2 text-[#627D98]"
-                        size={19}
-                    />
-
-                    <input
-                        type="text"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        placeholder="Search banners..."
-                        className="w-full rounded-xl border border-[#D9E8EF] bg-[#F8FCFD] py-2.5 pl-10 pr-4 text-sm text-[#102A43] outline-none transition placeholder:text-[#829AB1] focus:border-[#087F95] focus:ring-2 focus:ring-[#22B8CF]/20"
-                    />
-
-                </div>
-            </div>
+            
 
             {/* BANNER TABLE */}
             <div className="overflow-hidden rounded-2xl border border-[#D9E8EF] bg-white shadow-sm">
