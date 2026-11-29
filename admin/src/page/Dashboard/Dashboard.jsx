@@ -26,7 +26,7 @@ const Dashboard = () => {
       setLoading(true);
       setError("");
 
-      const response = await api.get("/admin/dashboard/stats");
+      const response = await api.get("/dashboard/stats");
 
       setStats(response.data.stats || {});
       setRecentOrders(response.data.recentOrders || []);
