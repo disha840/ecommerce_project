@@ -41,10 +41,6 @@ const Deliverypartner = () => {
   const user = useSelector((state) => state.auth.user);
   const permissions = user?.permissions || [];
 
-  if (!permissions.some((permission) => permission.includes("delivery-partner"))) {
-    return <Navigate to="/admin/dashboard" replace />;
-  }
-
   // Get all delivery partners
   const getDeliveryPartners = async () => {
     try {
@@ -93,6 +89,26 @@ const Deliverypartner = () => {
 
     return `${firstName} ${lastName}`.trim() || "N/A";
   };
+
+  const handlePrevPage = () => {
+    if (page > 1) {
+      setPage((previous) => previous - 1);
+    }
+  };
+
+  const handleNextPage = () => {
+    if (page < counts.totalPages) {
+      setPage((previous) => previous + 1);
+    }
+  };
+
+  if (
+    !permissions.some((permission) =>
+      permission.includes("delivery-partner")
+    )
+  ) {
+    return <Navigate to="/admin/dashboard" replace />;
+  }
 
   return (
     <div className="min-h-screen bg-[#F0FAFC] p-4 text-[#102A43] sm:p-6">
@@ -289,13 +305,19 @@ const Deliverypartner = () => {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan="4" className="px-5 py-16 text-center text-[#627D98]">
+                  <td
+                    colSpan="4"
+                    className="px-5 py-16 text-center text-[#627D98]"
+                  >
                     Loading delivery partners...
                   </td>
                 </tr>
               ) : error ? (
                 <tr>
-                  <td colSpan="4" className="px-5 py-16 text-center text-red-500">
+                  <td
+                    colSpan="4"
+                    className="px-5 py-16 text-center text-red-500"
+                  >
                     {error}
                   </td>
                 </tr>
@@ -355,7 +377,9 @@ const Deliverypartner = () => {
                       </p>
                       <p
                         className={`mt-1 text-xs ${
-                          partner.isAvailable ? "text-green-600" : "text-orange-500"
+                          partner.isAvailable
+                            ? "text-green-600"
+                            : "text-orange-500"
                         }`}
                       >
                         {partner.isAvailable ? "Available" : "Not Available"}
@@ -382,35 +406,40 @@ const Deliverypartner = () => {
           </table>
         </div>
 
-        {/* Pagination */}
-        <div className="flex flex-col gap-3 border-t border-[#D9E8EF] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+        {/* Brand-style Pagination */}
+        <div className="flex flex-col items-center justify-between gap-3 border-t border-[#D9E8EF] px-5 py-4 sm:flex-row">
           <p className="text-sm text-[#627D98]">
-            Showing {deliveryPartners.length > 0 ? (page - 1) * limit + 1 : 0}
-            {" "}to {(page - 1) * limit + deliveryPartners.length}
-            {" "}of {counts.filteredTotal} entries
+            Showing{" "}
+            {counts.filteredTotal > 0 ? (page - 1) * limit + 1 : 0}
+            {" - "}
+            {Math.min(page * limit, counts.filteredTotal)}
+            {" of "}
+            {counts.filteredTotal} entries
           </p>
 
           <div className="flex items-center gap-3">
             <button
-              disabled={page <= 1 || loading}
-              onClick={() => setPage((previous) => previous - 1)}
-              className="flex items-center gap-2 rounded-lg border border-[#D9E8EF] px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-40"
+              onClick={handlePrevPage}
+              disabled={page === 1 || loading}
+              className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#D9E8EF] bg-white text-[#087F95] transition hover:bg-[#D7F2F6] disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <FiChevronLeft />
-              Previous
+              <FiChevronLeft size={22} />
             </button>
 
-            <span className="text-sm text-[#102A43]">
+            <span className="rounded-lg bg-[#EAF7FA] px-4 py-2 text-sm font-semibold text-[#087F95]">
               Page {page} of {counts.totalPages}
             </span>
 
             <button
-              disabled={page >= counts.totalPages || loading || counts.totalPages === 0}
-              onClick={() => setPage((previous) => previous + 1)}
-              className="flex items-center gap-2 rounded-lg border border-[#D9E8EF] px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-40"
+              onClick={handleNextPage}
+              disabled={
+                page >= counts.totalPages ||
+                loading ||
+                counts.totalPages === 0
+              }
+              className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#D9E8EF] bg-white text-[#087F95] transition hover:bg-[#D7F2F6] disabled:cursor-not-allowed disabled:opacity-40"
             >
-              Next
-              <FiChevronRight />
+              <FiChevronRight size={22} />
             </button>
           </div>
         </div>
