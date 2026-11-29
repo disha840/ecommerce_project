@@ -1,7 +1,12 @@
+i
 import React, { useState, useEffect } from "react";
 import api from "../../api";
 import { Navigate } from "react-router-dom";
 import { useSelector } from "react-redux";
+import {
+  FiChevronLeft,
+  FiChevronRight,
+} from "react-icons/fi";
 import AssignDeliveryPartner from "../../components/DeliveryPartner/assignDeliveryPartners";
 
 const Orders = () => {
@@ -12,6 +17,13 @@ const Orders = () => {
 
   const [data, setData] = useState([]);
   const [search, setSearch] = useState("");
+
+  // Pagination States
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalOrders, setTotalOrders] = useState(0);
+
+  const limit = 5;
 
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [selectedOrderId, setSelectedOrderId] = useState(null);
@@ -47,12 +59,20 @@ const Orders = () => {
     return <Navigate to="/admin/dashboard" replace />;
   }
 
-  // Get Orders
-  async function getOrders() {
+  // Get Orders with Pagination
+  async function getOrders(page = 1) {
     try {
-      const response = await api.get("/order/all");
+      const response = await api.get(
+        `/order/all?page=${page}&limit=${limit}`
+      );
 
       setData(response.data.orders || []);
+
+      const pagination = response.data.pagination;
+
+      setTotalOrders(response.data.totalOrders || 0);
+      setTotalPages(Math.max(1, pagination?.totalPages || 1));
+      setCurrentPage(pagination?.currentPage || page);
 
       if (isDeliveryPartner) {
         setRevenueSummary(
@@ -69,6 +89,20 @@ const Orders = () => {
       console.log(error);
     }
   }
+
+  // Previous Page
+  const handlePrevPage = () => {
+    if (currentPage > 1) {
+      getOrders(currentPage - 1);
+    }
+  };
+
+  // Next Page
+  const handleNextPage = () => {
+    if (currentPage < totalPages) {
+      getOrders(currentPage + 1);
+    }
+  };
 
   // Toggle Online / Offline
   const handleToggleStatus = async () => {
@@ -144,7 +178,7 @@ const Orders = () => {
         setSelectedDeliveryOrder(null);
         setOtp("");
 
-        getOrders();
+        getOrders(currentPage);
       }
     } catch (error) {
       setOtpError(
@@ -180,9 +214,9 @@ const Orders = () => {
     }
   }
 
-  // Get Orders
+  // Initial Get Orders
   useEffect(() => {
-    getOrders();
+    getOrders(1);
   }, []);
 
   // Update Location when Delivery Partner is Online
@@ -198,7 +232,7 @@ const Orders = () => {
     return () => clearInterval(interval);
   }, [isOnline, isDeliveryPartner]);
 
-  // Search Orders
+  // Search Orders (Current Page)
   const filteredData = data.filter(
     (item) =>
       item._id?.toLowerCase().includes(search.toLowerCase()) ||
@@ -209,8 +243,6 @@ const Orders = () => {
   );
 
   // Admin Statistics
-  const totalOrders = data.length;
-
   const pendingOrders = data.filter(
     (item) => item.orderStatus === "Pending"
   ).length;
@@ -395,7 +427,9 @@ const Orders = () => {
                     key={item._id}
                     className="border-t border-[#D9E8EF] transition hover:bg-[#F0FAFC]"
                   >
-                    <td className="px-5 py-5">{index + 1}</td>
+                    <td className="px-5 py-5">
+                      {(currentPage - 1) * limit + index + 1}
+                    </td>
 
                     <td className="px-5 py-5 font-medium">
                       {item.orderNumber}
@@ -507,6 +541,45 @@ const Orders = () => {
 
           </table>
         </div>
+
+        {/* Pagination */}
+        {totalOrders > 0 && (
+          <div className="flex flex-col items-center justify-between gap-3 border-t border-[#D9E8EF] px-5 py-4 sm:flex-row">
+
+            <p className="text-sm text-[#627D98]">
+              Showing {(currentPage - 1) * limit + 1}
+              {" - "}
+              {Math.min(currentPage * limit, totalOrders)}
+              {" of "}
+              {totalOrders} orders
+            </p>
+
+            <div className="flex items-center gap-3">
+
+              <button
+                onClick={handlePrevPage}
+                disabled={currentPage === 1}
+                className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#D9E8EF] bg-white text-[#087F95] transition hover:bg-[#D7F2F6] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <FiChevronLeft size={22} />
+              </button>
+
+              <span className="rounded-lg bg-[#EAF7FA] px-4 py-2 text-sm font-semibold text-[#087F95]">
+                Page {currentPage} of {totalPages}
+              </span>
+
+              <button
+                onClick={handleNextPage}
+                disabled={currentPage === totalPages}
+                className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#D9E8EF] bg-white text-[#087F95] transition hover:bg-[#D7F2F6] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <FiChevronRight size={22} />
+              </button>
+
+            </div>
+          </div>
+        )}
+
       </div>
 
       {/* Assign Delivery Partner Popup - Admin Only */}
@@ -516,7 +589,7 @@ const Orders = () => {
           onClose={() => {
             setShowAssignModal(false);
             setSelectedOrderId(null);
-            getOrders();
+            getOrders(currentPage);
           }}
           orderId={selectedOrderId}
         />
