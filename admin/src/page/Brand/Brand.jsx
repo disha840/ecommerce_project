@@ -38,17 +38,58 @@ const Brand = () => {
 
   const limit = 5;
 
-  // GET ALL BRANDS WITH PAGINATION
-  async function getdata(page = 1) {
+  // GET BRANDS
+  async function getdata(pageNumber = currentPage, searchValue = search) {
     try {
-      const response = await api.get(
-        `/brands/showbrand?page=${page}&limit=${limit}`
+      let response;
+
+      // SEARCH API - ONLY WHEN SEARCH HAS VALUE
+      if (searchValue.trim()) {
+        response = await api.get("/brands/search-brand", {
+          params: {
+            search: searchValue,
+            page: pageNumber,
+            limit: limit,
+          },
+        });
+      } 
+      // NORMAL API - WHEN SEARCH IS EMPTY
+      else {
+        response = await api.get("/brands/showbrand", {
+          params: {
+            page: pageNumber,
+            limit: limit,
+          },
+        });
+      }
+
+      const brands = response.data.brand || [];
+
+      // SUPPORT BOTH RESPONSE STRUCTURES
+      const pagination = response.data.pagination;
+
+      const total = Number(
+        pagination?.totalBrands ?? response.data.totalBrands ?? 0
       );
 
-      setData(response.data.brand || []);
-      setCurrentPage(Number(response.data.currentPage) || page);
-      setTotalPages(Number(response.data.totalPages) || 1);
-      setTotalBrands(Number(response.data.totalBrands) || 0);
+      const pages = Number(
+        pagination?.totalPages ?? response.data.totalPages ?? 1
+      );
+
+      const page = Number(
+        pagination?.currentPage ?? response.data.currentPage ?? pageNumber
+      );
+
+      // CHECK IF CURRENT PAGE EXISTS
+      if (pages > 0 && pageNumber > pages) {
+        getdata(pages, searchValue);
+        return;
+      }
+
+      setData(brands);
+      setCurrentPage(page);
+      setTotalPages(pages || 1);
+      setTotalBrands(total);
 
     } catch (error) {
       console.log(error.response?.data || error.message);
@@ -56,22 +97,32 @@ const Brand = () => {
     }
   }
 
-  // INITIAL FETCH
+  // SEARCH + PAGINATION API CALL
   useEffect(() => {
-    getdata(1);
-  }, []);
+    const timer = setTimeout(() => {
+      getdata(currentPage, search);
+    }, 400);
+
+    return () => clearTimeout(timer);
+  }, [search, currentPage]);
+
+  // SEARCH HANDLER
+  function handleSearch(event) {
+    setSearch(event.target.value);
+    setCurrentPage(1);
+  }
 
   // PREVIOUS PAGE
   function handlePreviousPage() {
     if (currentPage > 1) {
-      getdata(currentPage - 1);
+      setCurrentPage((prev) => prev - 1);
     }
   }
 
   // NEXT PAGE
   function handleNextPage() {
     if (currentPage < totalPages) {
-      getdata(currentPage + 1);
+      setCurrentPage((prev) => prev + 1);
     }
   }
 
@@ -82,7 +133,7 @@ const Brand = () => {
 
       toast.success("Brand status updated successfully");
 
-      await getdata(currentPage);
+      getdata(currentPage, search);
 
     } catch (error) {
       console.log(error.response?.data || error.message);
@@ -96,11 +147,6 @@ const Brand = () => {
   function handleView(id) {
     navigate(`/admin/viewbrand/${id}`);
   }
-
-  // SEARCH BRANDS
-  const filteredData = data.filter((item) =>
-    item.name?.toLowerCase().includes(search.toLowerCase())
-  );
 
   // STATUS COUNTS
   const activeBrands = data.filter(
@@ -131,7 +177,7 @@ const Brand = () => {
             setEditData(null);
           }}
           editData={editData}
-          getdata={getdata}
+          getdata={() => getdata(currentPage, search)}
         />
       )}
 
@@ -152,7 +198,7 @@ const Brand = () => {
                 ? currentPage - 1
                 : currentPage;
 
-            await getdata(pageToLoad);
+            getdata(pageToLoad, search);
           }}
         />
       )}
@@ -218,7 +264,7 @@ const Brand = () => {
               type="text"
               placeholder="Search brand by name..."
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={handleSearch}
               className="w-full rounded-xl border border-[#D9E8EF] bg-[#F8FCFD] py-3 pl-10 pr-4 text-sm text-[#102A43] outline-none placeholder:text-[#829AB1] focus:border-[#22B8CF] focus:ring-2 focus:ring-[#D7F2F6]"
             />
           </div>
@@ -266,7 +312,7 @@ const Brand = () => {
               </thead>
 
               <tbody>
-                {filteredData.length === 0 ? (
+                {data.length === 0 ? (
                   <tr>
                     <td colSpan="6" className="px-5 py-10 text-center text-[#627D98]">
                       {search
@@ -275,7 +321,7 @@ const Brand = () => {
                     </td>
                   </tr>
                 ) : (
-                  filteredData.map((item, index) => (
+                  data.map((item, index) => (
                     <tr
                       key={item._id}
                       className="border-t border-[#EAF2F5] transition hover:bg-[#F4FBFC]"
