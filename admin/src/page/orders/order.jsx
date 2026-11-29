@@ -3,22 +3,17 @@ import React, { useState, useEffect } from "react";
 import api from "../../api";
 import { Navigate } from "react-router-dom";
 import { useSelector } from "react-redux";
-import {
-  FiChevronLeft,
-  FiChevronRight,
-} from "react-icons/fi";
+import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
 import AssignDeliveryPartner from "../../components/DeliveryPartner/assignDeliveryPartners";
 
 const Orders = () => {
   const user = useSelector((state) => state.auth.user);
   const permissions = user?.permissions || [];
-
   const isDeliveryPartner = user?.role === "delivery_partner";
 
   const [data, setData] = useState([]);
   const [search, setSearch] = useState("");
 
-  // Pagination States
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
   const [totalOrders, setTotalOrders] = useState(0);
@@ -31,14 +26,12 @@ const Orders = () => {
   const [isOnline, setIsOnline] = useState(false);
   const [locationError, setLocationError] = useState("");
 
-  // OTP Modal States
   const [showOtpModal, setShowOtpModal] = useState(false);
   const [selectedDeliveryOrder, setSelectedDeliveryOrder] = useState(null);
   const [otp, setOtp] = useState("");
   const [otpError, setOtpError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // View Order Modal States
   const [showViewModal, setShowViewModal] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [viewLoading, setViewLoading] = useState(false);
@@ -51,7 +44,6 @@ const Orders = () => {
     completedDeliveries: 0,
   });
 
-  // Permission Check
   if (
     !isDeliveryPartner &&
     !permissions.some((permission) => permission.includes("orders"))
@@ -59,15 +51,29 @@ const Orders = () => {
     return <Navigate to="/admin/dashboard" replace />;
   }
 
-  // Get Orders with Pagination
-  async function getOrders(page = 1) {
+  // Get Orders with Backend Search and Pagination
+  async function getOrders(page = 1, searchValue = "") {
     try {
-      const response = await api.get(
-        `/order/all?page=${page}&limit=${limit}`
-      );
+      let response;
+
+      if (searchValue.trim()) {
+        response = await api.get("/order/search-order", {
+          params: {
+            search: searchValue,
+            page,
+            limit,
+          },
+        });
+      } else {
+        response = await api.get("/order/all", {
+          params: {
+            page,
+            limit,
+          },
+        });
+      }
 
       setData(response.data.orders || []);
-
       setTotalOrders(response.data.totalOrders || 0);
       setTotalPages(response.data.totalPages || 0);
       setCurrentPage(response.data.currentPage || page);
@@ -88,18 +94,33 @@ const Orders = () => {
     }
   }
 
+  // Debounced Search
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      getOrders(currentPage, search);
+    }, 400);
+
+    return () => clearTimeout(timer);
+  }, [search, currentPage]);
+
   // Previous Page
   const handlePrevPage = () => {
     if (currentPage > 1) {
-      getOrders(currentPage - 1);
+      setCurrentPage((prev) => prev - 1);
     }
   };
 
   // Next Page
   const handleNextPage = () => {
     if (currentPage < totalPages) {
-      getOrders(currentPage + 1);
+      setCurrentPage((prev) => prev + 1);
     }
+  };
+
+  // Search Input
+  const handleSearch = (value) => {
+    setSearch(value);
+    setCurrentPage(1);
   };
 
   // Toggle Online / Offline
@@ -126,10 +147,13 @@ const Orders = () => {
     navigator.geolocation.getCurrentPosition(
       async (position) => {
         try {
-          await api.patch("/deliverypartner/delivery-partner/update-location", {
-            latitude: position.coords.latitude,
-            longitude: position.coords.longitude,
-          });
+          await api.patch(
+            "/deliverypartner/delivery-partner/update-location",
+            {
+              latitude: position.coords.latitude,
+              longitude: position.coords.longitude,
+            }
+          );
 
           setLocationError("");
         } catch (error) {
@@ -166,7 +190,7 @@ const Orders = () => {
 
       const response = await api.post("/order/verify-otp", {
         orderId: selectedDeliveryOrder,
-        otp: otp,
+        otp,
       });
 
       if (response.data.success) {
@@ -176,7 +200,7 @@ const Orders = () => {
         setSelectedDeliveryOrder(null);
         setOtp("");
 
-        getOrders(currentPage);
+        getOrders(currentPage, search);
       }
     } catch (error) {
       setOtpError(
@@ -212,11 +236,6 @@ const Orders = () => {
     }
   }
 
-  // Initial Get Orders
-  useEffect(() => {
-    getOrders(1);
-  }, []);
-
   // Update Location when Delivery Partner is Online
   useEffect(() => {
     if (!isDeliveryPartner || !isOnline) return;
@@ -229,16 +248,6 @@ const Orders = () => {
 
     return () => clearInterval(interval);
   }, [isOnline, isDeliveryPartner]);
-
-  // Search Orders (Current Page)
-  const filteredData = data.filter(
-    (item) =>
-      item._id?.toLowerCase().includes(search.toLowerCase()) ||
-      item.orderNumber?.toLowerCase().includes(search.toLowerCase()) ||
-      item.user?.firstName?.toLowerCase().includes(search.toLowerCase()) ||
-      item.user?.lastName?.toLowerCase().includes(search.toLowerCase()) ||
-      item.orderStatus?.toLowerCase().includes(search.toLowerCase())
-  );
 
   // Admin Statistics
   const pendingOrders = data.filter(
@@ -277,7 +286,6 @@ const Orders = () => {
           </p>
         </div>
 
-        {/* Delivery Partner Online / Offline Button */}
         {isDeliveryPartner && (
           <div>
             <button
@@ -350,7 +358,6 @@ const Orders = () => {
 
         </div>
       ) : (
-
         /* Admin Statistics Cards */
         <div className="mb-6 grid grid-cols-1 gap-5 sm:grid-cols-3">
 
@@ -382,7 +389,7 @@ const Orders = () => {
           type="text"
           placeholder="Search by order ID, customer name or status..."
           value={search}
-          onChange={(event) => setSearch(event.target.value)}
+          onChange={(event) => handleSearch(event.target.value)}
           className="w-full rounded-xl border border-[#D9E8EF] bg-[#F8FCFD] px-4 py-3 text-sm text-[#102A43] placeholder:text-[#627D98] outline-none focus:border-[#22B8CF] focus:ring-2 focus:ring-[#22B8CF]/20"
         />
       </div>
@@ -419,8 +426,8 @@ const Orders = () => {
             </thead>
 
             <tbody>
-              {filteredData.length > 0 ? (
-                filteredData.map((item, index) => (
+              {data.length > 0 ? (
+                data.map((item, index) => (
                   <tr
                     key={item._id}
                     className="border-t border-[#D9E8EF] transition hover:bg-[#F0FAFC]"
@@ -501,23 +508,22 @@ const Orders = () => {
                           )}
 
                         {!isDeliveryPartner &&
-                          permissions.includes("orders:update") && (
-                            item.deliveryPartner ? (
-                              <button
-                                disabled
-                                className="cursor-not-allowed rounded-lg bg-green-100 px-3 py-2 text-green-700"
-                              >
-                                Assigned
-                              </button>
-                            ) : (
-                              <button
-                                onClick={() => handleAssign(item._id)}
-                                className="rounded-lg bg-[#EAF7FA] px-3 py-2 text-[#102A43] transition hover:bg-[#D7F2F6]"
-                              >
-                                Assign Order
-                              </button>
-                            )
-                          )}
+                          permissions.includes("orders:update") &&
+                          (item.deliveryPartner ? (
+                            <button
+                              disabled
+                              className="cursor-not-allowed rounded-lg bg-green-100 px-3 py-2 text-green-700"
+                            >
+                              Assigned
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => handleAssign(item._id)}
+                              className="rounded-lg bg-[#EAF7FA] px-3 py-2 text-[#102A43] transition hover:bg-[#D7F2F6]"
+                            >
+                              Assign Order
+                            </button>
+                          ))}
 
                       </div>
                     </td>
@@ -580,23 +586,23 @@ const Orders = () => {
 
       </div>
 
-      {/* Assign Delivery Partner Popup - Admin Only */}
+      {/* Assign Delivery Partner Popup */}
       {!isDeliveryPartner && (
         <AssignDeliveryPartner
           show={showAssignModal}
           onClose={() => {
             setShowAssignModal(false);
             setSelectedOrderId(null);
-            getOrders(currentPage);
+            getOrders(currentPage, search);
           }}
           orderId={selectedOrderId}
         />
       )}
 
-      {/* VIEW ORDER MODAL */}
+      {/* View Order Modal */}
       {showViewModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
 
             <div className="mb-5 flex items-center justify-between">
               <h2 className="text-xl font-bold text-[#102A43]">
@@ -621,7 +627,7 @@ const Orders = () => {
             ) : selectedOrder ? (
               <div className="space-y-5">
 
-                {/* ORDER INFORMATION */}
+                {/* Order Information */}
                 <div className="rounded-xl border border-[#D9E8EF] p-4">
                   <h3 className="mb-3 font-semibold text-[#087F95]">
                     Order Information
@@ -655,7 +661,7 @@ const Orders = () => {
                   </p>
                 </div>
 
-                {/* CUSTOMER INFORMATION */}
+                {/* Customer Information */}
                 <div className="rounded-xl border border-[#D9E8EF] p-4">
                   <h3 className="mb-3 font-semibold text-[#087F95]">
                     Customer Information
@@ -679,7 +685,7 @@ const Orders = () => {
                   </p>
                 </div>
 
-                {/* DELIVERY OTP */}
+                {/* Delivery OTP */}
                 {selectedOrder.deliveryOtp &&
                   selectedOrder.orderStatus !== "Delivered" && (
                     <div className="rounded-xl border border-[#B8E5ED] bg-[#E5F6FA] p-4">
@@ -693,7 +699,7 @@ const Orders = () => {
                     </div>
                   )}
 
-                {/* DELIVERY ADDRESS */}
+                {/* Delivery Address */}
                 <div className="rounded-xl border border-[#D9E8EF] p-4">
                   <h3 className="mb-3 font-semibold text-[#087F95]">
                     Delivery Address
@@ -713,7 +719,7 @@ const Orders = () => {
                   </p>
                 </div>
 
-                {/* ORDER ITEMS */}
+                {/* Order Items */}
                 <div className="rounded-xl border border-[#D9E8EF] p-4">
                   <h3 className="mb-3 font-semibold text-[#087F95]">
                     Ordered Items
