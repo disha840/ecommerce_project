@@ -906,6 +906,138 @@ const deleteInventory = async (req, res) => {
     }
 };
 
+const searchInventories = async (req, res) => {
+    try {
+        const search = req.query.search || "";
+        const page = Number(req.query.page) || 1;
+        const limit = 5;
+        const skip = (page - 1) * limit;
+
+        const products = await Product.find({
+            name: { $regex: search, $options: "i" }
+        }).distinct("_id");
+
+        const variants = await ProductVariant.find({
+            name: { $regex: search, $options: "i" }
+        }).distinct("_id");
+
+        const storesFound = await Store.find({
+            name: { $regex: search, $options: "i" }
+        }).distinct("_id");
+
+        const filter = search
+            ? {
+                $or: [
+                    { product: { $in: products } },
+                    { variant: { $in: variants } },
+                    { store: { $in: storesFound } }
+                ]
+            }
+            : {};
+
+        const stores = await Store.find()
+            .select("name code address status")
+            .sort({ createdAt: -1 });
+
+        const totalInventories = await Inventory.countDocuments(filter);
+
+        const inventories = await Inventory.find(filter)
+            .populate("store", "name code")
+            .populate("product", "name category brand")
+            .populate("variant", "name sku unit unitValue mrp sellingPrice")
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limit);
+
+        const inventorySummary = await Inventory.aggregate([
+            {
+                $group: {
+                    _id: "$store",
+                    totalProducts: { $addToSet: "$product" },
+                    activeProducts: {
+                        $addToSet: {
+                            $cond: [
+                                { $eq: ["$status", "active"] },
+                                "$product",
+                                null
+                            ]
+                        }
+                    },
+                    inactiveProducts: {
+                        $addToSet: {
+                            $cond: [
+                                { $eq: ["$status", "inactive"] },
+                                "$product",
+                                null
+                            ]
+                        }
+                    },
+                    lowStockItems: {
+                        $sum: {
+                            $cond: [
+                                {
+                                    $and: [
+                                        { $eq: ["$status", "active"] },
+                                        {
+                                            $lte: [
+                                                "$availableQuantity",
+                                                "$reorderLevel"
+                                            ]
+                                        }
+                                    ]
+                                },
+                                1,
+                                0
+                            ]
+                        }
+                    },
+                    totalRecords: { $sum: 1 }
+                }
+            }
+        ]);
+
+        const summaryMap = new Map(
+            inventorySummary.map(item => [
+                String(item._id),
+                {
+                    totalProducts: item.totalProducts.filter(Boolean).length,
+                    activeProducts: item.activeProducts.filter(Boolean).length,
+                    inactiveProducts: item.inactiveProducts.filter(Boolean).length,
+                    lowStockItems: item.lowStockItems,
+                    totalRecords: item.totalRecords
+                }
+            ])
+        );
+
+        const result = stores.map(store => ({
+            ...store.toObject(),
+            summary: summaryMap.get(String(store._id)) || {
+                totalProducts: 0,
+                activeProducts: 0,
+                inactiveProducts: 0,
+                lowStockItems: 0,
+                totalRecords: 0
+            }
+        }));
+
+        res.status(200).json({
+            success: true,
+            inventories,
+            stores: result,
+            currentPage: page,
+            totalPages: Math.ceil(totalInventories / limit),
+            totalInventories
+        });
+
+    } catch (error) {
+        console.log(error);
+        res.status(500).json({
+            success: false,
+            message: "Internal server error"
+        });
+    }
+};
+
 
 
 
@@ -915,4 +1047,5 @@ module.exports = {
     getInventoryById,
     updateInventory,
     deleteInventory,
+     searchInventories 
 };
