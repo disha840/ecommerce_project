@@ -20,6 +20,7 @@ const orderRoutes=require("./router/orderRoute")
 const deliveryPartnerRoute=require("./router/deliveryPartner")
 const wishlistRoute=require("./router/wishlistRoute")
 const bannerRoute=require("./router/bannerRoute")
+const dashboardRoute=require("./router/dashboardRoute")
 const app=express();
 
 // app.use(cors({
@@ -63,6 +64,7 @@ app.use("/inventory",inventoryRoute)
 app.use("/deliverypartner",deliveryPartnerRoute)
 app.use("/wishlist",wishlistRoute)
 app.use("/banner",bannerRoute)
+app.use("/dashboard",dashboardRoute)
 app.get("/test", (req, res) => {
     res.send("Server working");
 });
