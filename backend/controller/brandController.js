@@ -48,16 +48,32 @@ async function createBrand(req, res) {
   }
 }
 
-async function showBrand(req,res){
-try{
-      const brand=await Brand.find();
-      res.status(200).send({brand:brand,message:"fetch all brand sucessfully"})
-  }
-  catch(error){
-     res.status(500).send({message:"internal server error"})
+async function showBrand(req, res) {
+  try {
+    const page = parseInt(req.query.page) || 1;
+    const limit = 5;
+
+    const skip = (page - 1) * limit;
+
+    const brand = await Brand.find()
+      .skip(skip)
+      .limit(limit);
+
+    const totalBrands = await Brand.countDocuments();
+
+    res.status(200).send({
+      brand: brand,
+      currentPage: page,
+      totalPages: Math.ceil(totalBrands / limit),
+      totalBrands: totalBrands,
+      message: "Fetch all brands successfully",
+    });
+  } catch (error) {
+    res.status(500).send({
+      message: "Internal server error",
+    });
   }
 }
-
 const deleteBrand = async (req, res) => {
   try {
     const id = req.params.id;
