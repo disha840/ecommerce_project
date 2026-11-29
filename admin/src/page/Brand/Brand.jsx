@@ -18,7 +18,10 @@ import { useSelector } from "react-redux";
 const Brand = () => {
   const navigate = useNavigate();
 
-  const user = useSelector((state) => state.auth.user);
+  const { user, loading: authLoading } = useSelector(
+    (state) => state.auth
+  );
+
   const permissions = user?.permissions || [];
 
   const [createBrand, setCreateBrand] = useState(false);
@@ -27,7 +30,6 @@ const Brand = () => {
   const [data, setData] = useState([]);
   const [editData, setEditData] = useState(null);
   const [search, setSearch] = useState("");
-  const [loading, setLoading] = useState(false);
 
   // PAGINATION STATES
   const [currentPage, setCurrentPage] = useState(1);
@@ -39,8 +41,6 @@ const Brand = () => {
   // GET ALL BRANDS WITH PAGINATION
   async function getdata(page = 1) {
     try {
-      setLoading(true);
-
       const response = await api.get(
         `/brands/showbrand?page=${page}&limit=${limit}`
       );
@@ -53,8 +53,6 @@ const Brand = () => {
     } catch (error) {
       console.log(error.response?.data || error.message);
       toast.error("Failed to fetch brands");
-    } finally {
-      setLoading(false);
     }
   }
 
@@ -65,14 +63,14 @@ const Brand = () => {
 
   // PREVIOUS PAGE
   function handlePreviousPage() {
-    if (currentPage > 1 && !loading) {
+    if (currentPage > 1) {
       getdata(currentPage - 1);
     }
   }
 
   // NEXT PAGE
   function handleNextPage() {
-    if (currentPage < totalPages && !loading) {
+    if (currentPage < totalPages) {
       getdata(currentPage + 1);
     }
   }
@@ -112,6 +110,11 @@ const Brand = () => {
   const inactiveBrands = data.filter(
     (item) => item.status !== "Active"
   ).length;
+
+  // WAIT FOR AUTHENTICATION TO RESTORE AFTER REFRESH
+  if (authLoading || !user) {
+    return null;
+  }
 
   // PAGE ACCESS
   if (!permissions.some((permission) => permission.includes("brand"))) {
@@ -263,13 +266,7 @@ const Brand = () => {
               </thead>
 
               <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan="6" className="px-5 py-10 text-center text-[#627D98]">
-                      Loading brands...
-                    </td>
-                  </tr>
-                ) : filteredData.length === 0 ? (
+                {filteredData.length === 0 ? (
                   <tr>
                     <td colSpan="6" className="px-5 py-10 text-center text-[#627D98]">
                       {search
@@ -390,7 +387,7 @@ const Brand = () => {
           </div>
 
           {/* PAGINATION */}
-          {!loading && totalBrands > 0 && (
+          {totalBrands > 0 && (
             <div className="flex flex-col items-center justify-between gap-3 border-t border-[#D9E8EF] px-5 py-4 sm:flex-row">
 
               <p className="text-sm text-[#627D98]">
@@ -408,7 +405,7 @@ const Brand = () => {
                 <button
                   type="button"
                   onClick={handlePreviousPage}
-                  disabled={currentPage === 1 || loading}
+                  disabled={currentPage === 1}
                   title="Previous Page"
                   className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-[#D9E8EF] bg-white text-[#087F95] transition hover:bg-[#D7F2F6] disabled:cursor-not-allowed disabled:opacity-40"
                 >
@@ -424,7 +421,7 @@ const Brand = () => {
                 <button
                   type="button"
                   onClick={handleNextPage}
-                  disabled={currentPage === totalPages || loading}
+                  disabled={currentPage === totalPages}
                   title="Next Page"
                   className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-[#D9E8EF] bg-white text-[#087F95] transition hover:bg-[#D7F2F6] disabled:cursor-not-allowed disabled:opacity-40"
                 >
