@@ -35,6 +35,7 @@ import ViewBrand from './page/Brand/ViewBrand'
 import ProductVariant from './page/ProductVariant/ProductVariant'
 import Store from './page/Store/Store'
 import ProtectedRoute from './components/ProtectedRoute'
+import TermsOfService from './Pages/TermOfServices'
 import ViewVariant from './page/ProductVariant/ViewVariant'
 import Orders from './page/orders/order'
 import Inventory from '../src/page/Inventory/Inventory'
@@ -51,6 +52,7 @@ const App = () => {
    <Routes>
     <Route path='/' element={<Login/>}/>
     <Route path='/privacy-policy' element={<PrivacyPolicy/>}/>
+    <Route path='/term-of-services' element={<TermsOfService/>}/>
   
 
 
