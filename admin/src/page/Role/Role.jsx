@@ -118,6 +118,8 @@ const Role = () => {
     try {
       await api.patch(`/role/toggle-status/${id}`);
 
+      toast.success("Role status updated successfully!");
+
       fetchRoles();
 
     } catch (error) {
@@ -147,6 +149,11 @@ const Role = () => {
             setShowDelete(false);
           }}
           onDeleted={() => {
+            setDeleteId(null);
+            setShowDelete(false);
+
+            toast.success("Role deleted successfully!");
+
             fetchRoles(currentPage, search);
           }}
         />
