@@ -10,6 +10,7 @@ import { BrowserRouter,Routes,Route } from 'react-router-dom'
 // import Main from './Pages/Main'
 // import CreateUser from './Pages/CreateUser'
 import Admin from './AdminLayout/Admin'
+import PrivacyPolicy from './Pages/PrivacyPolicy'
 
 import Users from './page/UsersFolder/Users'
 import ViewUser from './page/UsersFolder/ViewUser'
@@ -49,6 +50,7 @@ const App = () => {
    <BrowserRouter>
    <Routes>
     <Route path='/' element={<Login/>}/>
+    <Route path='/privacy-policy' element={<PrivacyPolicy/>}/>
   
 
 
