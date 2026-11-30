@@ -175,7 +175,7 @@ const PrivacyPolicy = () => {
               this Privacy Policy, please contact QuickKart:
             </p>
             <p className="mt-3 font-medium">
-              Email: YOUR_SUPPORT_EMAIL
+              Email: dishagangwar13@gmail.com
             </p>
               <p>Website: QuickKart</p>
           </section>
