@@ -1,10 +1,13 @@
 
+
 import React, { useEffect, useState } from "react";
 import api from "../../api";
 import CreateUserForm from "../../components/users/CreateUserForm";
 import { useNavigate, Navigate } from "react-router-dom";
 import DeleteUserModal from "../../components/users/DeleteUserModel";
 import { useSelector } from "react-redux";
+import { toast } from "react-toastify";
+
 import {
   FiUsers,
   FiUserCheck,
@@ -89,8 +92,14 @@ const User = () => {
   const handleStatusChange = async (id) => {
     try {
       await api.patch(`/api/toggle-status/${id}`);
+
+      toast.success("User status updated successfully!");
+
       showAllUsers();
     } catch (error) {
+      toast.error(
+        error.response?.data?.message || "Failed to update user status!"
+      );
       console.log(error.message);
     }
   };
@@ -442,6 +451,7 @@ const User = () => {
           onClose={() => setDelete(false)}
           onDeleted={() => {
             setDelete(false);
+            toast.success("User deleted successfully!");
             showAllUsers();
           }}
         />
