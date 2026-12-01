@@ -49,7 +49,7 @@ function SubcategoryProducts() {
           setSubcategories([]);
         }
       } catch (error) {
-        console.log("Subcategories fetch error:", error);
+        
         setSubcategories([]);
       }
     };
@@ -70,7 +70,7 @@ function SubcategoryProducts() {
 
         setProducts(res.data.products || []);
       } catch (error) {
-        console.log("Products fetch error:", error);
+        
         setProducts([]);
       } finally {
         setLoading(false);

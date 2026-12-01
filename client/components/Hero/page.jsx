@@ -17,7 +17,7 @@ export default function Hero() {
 
             setBanners(res.data.banners || []);
         } catch (error) {
-            console.log("Banner fetch error:", error);
+            // console.log("Banner fetch error:", error)
         }
     };
 

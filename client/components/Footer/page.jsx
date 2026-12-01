@@ -1,11 +1,12 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 export default function Footer() {
   const [year, setYear] = useState("");
+  const router = useRouter();
 
   useEffect(() => {
     setYear(new Date().getFullYear().toString());
@@ -169,19 +170,21 @@ export default function Footer() {
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-3 sm:justify-end">
-            <Link
-              href="/privacy"
+
+            <button
+              onClick={() => router.push("/privacy")}
               className="transition hover:text-emerald-400"
             >
               Privacy Policy
-            </Link>
+            </button>
 
-            <Link
-              href="/terms"
+            <button
+              onClick={() => router.push("/terms")}
               className="transition hover:text-emerald-400"
             >
               Terms & Conditions
-            </Link>
+            </button>
+
           </div>
         </div>
 

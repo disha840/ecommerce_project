@@ -112,7 +112,7 @@ export default function Navbar() {
   // Check login
   useEffect(() => {
     dispatch(checkAuth()).then((result) => {
-      console.log("CheckAuth Result:", result);
+  
     });
   }, [dispatch]);
 
@@ -143,7 +143,7 @@ export default function Navbar() {
         router.push("/");
       }
     } catch (error) {
-      console.log(error);
+      
     }
   };
 
@@ -187,7 +187,7 @@ export default function Navbar() {
         });
       } catch (error) {
         if (error.name !== "CanceledError") {
-          console.log("Search error:", error.message);
+        
 
           setSuggestions({
             categories: [],
@@ -280,7 +280,7 @@ export default function Navbar() {
         setShowSuggestions(true);
       }
     } catch (error) {
-      console.log("Search submit error:", error);
+    
 
       setNoProductsFound(true);
       setShowSuggestions(true);

@@ -77,7 +77,7 @@ export default function CheckoutPage() {
         setSelectedAddress("");
       }
     } catch (error) {
-      console.log(error.response?.data);
+    
     } finally {
       setLoading(false);
     }
@@ -107,7 +107,7 @@ export default function CheckoutPage() {
         }
       );
 
-      console.log("Default Address Response:", response.data);
+  
 
       if (!response.data.success) {
         console.log("Default address update failed");

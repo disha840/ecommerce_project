@@ -71,7 +71,7 @@ export default function MyOrdersPage() {
                 setOrders(data.orders || []);
             }
         } catch (error) {
-            console.log(error.response?.data || error.message);
+            
         } finally {
             setLoading(false);
         }

@@ -40,7 +40,7 @@ function SubcategoriesPage() {
                 setCategories([]);
             }
         } catch (error) {
-            console.log(error.message);
+        
             setCategories([]);
         }
     };
@@ -66,7 +66,7 @@ function SubcategoriesPage() {
                 setSubcategories([]);
             }
         } catch (error) {
-            console.log(error.message);
+        
             setSubcategories([]);
         } finally {
             setLoading(false);

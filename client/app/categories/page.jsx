@@ -12,53 +12,59 @@ export default function CategoriesPage() {
 
     const [categories, setCategories] = useState([]);
     const [loading, setLoading] = useState(false);
+    const [mounted, setMounted] = useState(false);
 
     const store = useSelector((state) => state.store.selectedStore);
 
+    // COMPONENT MOUNT
+    useEffect(() => {
+        setMounted(true);
+    }, []);
+
     // FETCH STORE WISE CATEGORIES
     const getCategories = async () => {
-  try {
-    if (!store?._id) {
-      setCategories([]);
-      return;
-    }
+        try {
+            if (!store?._id) {
+                setCategories([]);
+                return;
+            }
 
-    setLoading(true);
+            setLoading(true);
 
-    const response = await api.get(
-      `/inventory/store-categories/${store._id}`
-    );
+            const response = await api.get(
+                `/inventory/store-categories/${store._id}`
+            );
 
-    const data = response.data;
+            const data = response.data;
 
-    console.log("data", data);
-    console.log("Store Categories:", data.categories);
+            if (data.success && Array.isArray(data.categories)) {
+                setCategories(data.categories);
+            } else {
+                setCategories([]);
+            }
 
-    if (data.success && Array.isArray(data.categories)) {
-      setCategories(data.categories);
-    } else {
-      setCategories([]);
-    }
-
-  } catch (error) {
-    console.log(
-      "Category fetch error:",
-      error.response?.data || error.message
-    );
-    setCategories([]);
-  } finally {
-    setLoading(false);
-  }
-};
+        } catch (error) {
+            setCategories([]);
+        } finally {
+            setLoading(false);
+        }
+    };
 
     useEffect(() => {
-        getCategories();
-    }, [store?._id]);
+        if (mounted) {
+            getCategories();
+        }
+    }, [store?._id, mounted]);
 
     // CATEGORY CLICK
     const handleCategoryClick = (category) => {
         router.push(`/categories/${category.slug}`);
     };
+
+    // PREVENT HYDRATION ERROR
+    if (!mounted) {
+        return <div className="min-h-screen bg-gray-50" />;
+    }
 
     return (
 

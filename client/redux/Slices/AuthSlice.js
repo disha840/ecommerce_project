@@ -14,11 +14,8 @@ export const checkAuth = createAsyncThunk(
           withCredentials: true,
         }
       );
-      console.log("Full response:", response.data);
-      console.log("response.data.user",response.data.user)
       return response.data.user;
     } catch (error) {
-        console.log("error at redux",error.response.data.message)
       return Promise.reject(error.message);
     }
   }
@@ -37,7 +34,6 @@ const authSlice = createSlice({
 
   reducers: {
     setuser: (state, action) => {
-      console.log("action")
       state.user = action.payload;
       // state.isLoggedIn = true;
       state.error = null;
@@ -49,8 +45,8 @@ const authSlice = createSlice({
       state.error = null;
     },
     updateUser: (state, action) => {
-  state.user = action.payload;
-}
+      state.user = action.payload;
+    }
   },
 
   extraReducers: (builder) => {
@@ -76,6 +72,6 @@ const authSlice = createSlice({
   },
 });
 
-export const { setuser, logout,updateUser } = authSlice.actions;
+export const { setuser, logout, updateUser } = authSlice.actions;
 
 export default authSlice.reducer;

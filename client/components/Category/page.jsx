@@ -1,6 +1,5 @@
 
 
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -16,38 +15,32 @@ export default function Category() {
 
   useEffect(() => {
     const fetchCategories = async () => {
-  try {
-    if (!store?._id) {
-      setCategories([]);
-      return;
-    }
+      try {
+        if (!store?._id) {
+          setCategories([]);
+          return;
+        }
 
-    setLoading(true);
+        setLoading(true);
 
-    const response = await api.get(
-      `/inventory/store-categories/${store._id}`
-    );
+        const response = await api.get(
+          `/inventory/store-categories/${store._id}`
+        );
 
-    const data = response.data;
+        const data = response.data;
 
-    console.log("Store Categories:", data);
+        if (data.success && Array.isArray(data.categories)) {
+          setCategories(data.categories);
+        } else {
+          setCategories([]);
+        }
 
-    if (data.success && Array.isArray(data.categories)) {
-      setCategories(data.categories);
-    } else {
-      setCategories([]);
-    }
-
-  } catch (error) {
-    console.error(
-      "Error fetching store categories:",
-      error.response?.data || error.message
-    );
-    setCategories([]);
-  } finally {
-    setLoading(false);
-  }
-};
+      } catch (error) {
+        setCategories([]);
+      } finally {
+        setLoading(false);
+      }
+    };
 
     fetchCategories();
   }, [store?._id]);
