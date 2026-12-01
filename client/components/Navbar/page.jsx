@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import api from "@/axios/api";
@@ -29,21 +28,21 @@ import {
 export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
+  const dispatch = useDispatch();
 
   const [showDropdown, setShowDropdown] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const dropdownRef = useRef(null);
+  const searchRef = useRef(null);
 
   const user = useSelector((state) => state.auth.user);
-
-  const dispatch = useDispatch();
 
   const { showLogin, showSignup } = useSelector(
     (state) => state.ui
   );
 
   const store = useSelector((state) => state.store.selectedStore);
-
   const { items } = useSelector((state) => state.cart);
 
   // Search states
@@ -58,9 +57,7 @@ export default function Navbar() {
   const [searchLoading, setSearchLoading] = useState(false);
   const [noProductsFound, setNoProductsFound] = useState(false);
 
-  const searchRef = useRef(null);
-
-  // Dropdown ke bahar click karne par close hoga
+  // Close user dropdown on outside click
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (
@@ -78,7 +75,7 @@ export default function Navbar() {
     };
   }, []);
 
-  // Search dropdown ke bahar click karne par close hoga
+  // Close search suggestions on outside click
   useEffect(() => {
     const handleSearchClickOutside = (event) => {
       if (
@@ -99,7 +96,7 @@ export default function Navbar() {
     };
   }, []);
 
-  // Modal open hone par background scroll band karna
+  // Prevent background scrolling when modal is open
   useEffect(() => {
     if (showLogin || showSignup) {
       document.body.style.overflow = "hidden";
@@ -112,14 +109,14 @@ export default function Navbar() {
     };
   }, [showLogin, showSignup]);
 
-  // Check Login
+  // Check login
   useEffect(() => {
     dispatch(checkAuth()).then((result) => {
       console.log("CheckAuth Result:", result);
     });
   }, [dispatch]);
 
-  // Login hone par hi cart fetch hoga
+  // Fetch cart only when user is logged in
   useEffect(() => {
     if (!user) {
       dispatch(clearCart());
@@ -142,6 +139,7 @@ export default function Navbar() {
         dispatch(logout());
         dispatch(clearCart());
         setShowDropdown(false);
+        setMobileMenuOpen(false);
         router.push("/");
       }
     } catch (error) {
@@ -183,13 +181,10 @@ export default function Navbar() {
           }
         );
 
-        console.log("response", response);
-
         setSuggestions({
           categories: response.data.categories || [],
           products: response.data.products || [],
         });
-
       } catch (error) {
         if (error.name !== "CanceledError") {
           console.log("Search error:", error.message);
@@ -228,6 +223,7 @@ export default function Navbar() {
   // Product click
   const handleProductClick = (product) => {
     clearSearch();
+    setMobileMenuOpen(false);
 
     router.push(`/products/${product.slug}`);
   };
@@ -235,6 +231,7 @@ export default function Navbar() {
   // Category click
   const handleCategoryClick = (category) => {
     clearSearch();
+    setMobileMenuOpen(false);
 
     router.push(`/categories/${category.slug}`);
   };
@@ -282,17 +279,23 @@ export default function Navbar() {
         setNoProductsFound(true);
         setShowSuggestions(true);
       }
-
     } catch (error) {
       console.log("Search submit error:", error);
 
       setNoProductsFound(true);
       setShowSuggestions(true);
-
     } finally {
       setSearchLoading(false);
     }
   };
+
+  // Navigation link classes
+  const getNavLinkClass = (active) =>
+    `flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition ${
+      active
+        ? "bg-emerald-100 text-emerald-800"
+        : "text-slate-700 hover:bg-emerald-50 hover:text-emerald-700"
+    }`;
 
   return (
     <>
@@ -312,38 +315,45 @@ export default function Navbar() {
         />
       )}
 
-      <header className="sticky top-0 z-50 bg-white">
-        <nav className="mx-auto flex max-w-7xl items-center gap-5 border-b border-emerald-100 px-5 py-4 md:px-8">
+      <header className="sticky top-0 z-50 w-full bg-white shadow-sm">
 
-          <Link href="/" className="flex shrink-0 items-center gap-2.5">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-sm">
-              <Leaf size={25} />
+        {/* Main Navbar */}
+        <nav className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 border-b border-emerald-100 px-3 py-3 sm:px-5 md:flex-nowrap md:gap-4 md:px-8 md:py-4">
+
+          {/* Logo */}
+          <Link
+            href="/"
+            className="flex shrink-0 items-center gap-2 sm:gap-2.5"
+            onClick={() => setMobileMenuOpen(false)}
+          >
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm sm:h-11 sm:w-11 sm:rounded-2xl">
+              <Leaf size={23} />
             </div>
 
             <div>
-              <h1 className="text-2xl font-extrabold tracking-tight text-slate-800">
+              <h1 className="text-xl font-extrabold tracking-tight text-slate-800 sm:text-2xl">
                 Quick<span className="text-emerald-600">Kart</span>
               </h1>
 
-              <p className="text-[11px] text-slate-500">
+              <p className="hidden text-[11px] text-slate-500 min-[380px]:block">
                 Freshness at your doorstep
               </p>
             </div>
           </Link>
 
-          {/* Delivery Location */}
+          {/* Delivery Location - Tablet and Desktop */}
           <div className="hidden shrink-0 sm:block">
             <DeliveryLocation />
           </div>
 
-          {/* Search */}
+          {/* Search Bar */}
           <div
             ref={searchRef}
-            className="relative flex min-w-0 flex-1 items-center rounded-2xl border border-emerald-100 bg-emerald-50/50 p-1.5 transition focus-within:border-emerald-400"
+            className="relative order-last flex w-full min-w-0 items-center rounded-xl border border-emerald-100 bg-emerald-50/50 p-1 transition focus-within:border-emerald-400 sm:rounded-2xl md:order-none md:flex-1"
           >
             <Search
               size={20}
-              className="ml-3 shrink-0 text-emerald-700"
+              className="ml-2 shrink-0 text-emerald-700 sm:ml-3"
             />
 
             <input
@@ -361,11 +371,11 @@ export default function Navbar() {
               }}
               onKeyDown={handleSearchSubmit}
               placeholder="Search for groceries..."
-              className="w-full min-w-0 bg-transparent px-3 py-2.5 text-sm text-slate-800 outline-none placeholder:text-slate-400"
+              className="w-full min-w-0 bg-transparent px-2 py-2.5 text-sm text-slate-800 outline-none placeholder:text-slate-400 sm:px-3"
             />
 
             {searchLoading && (
-              <div className="mr-3 h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-emerald-600 border-t-transparent" />
+              <div className="mr-2 h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-emerald-600 border-t-transparent sm:mr-3" />
             )}
 
             {searchQuery && (
@@ -373,14 +383,15 @@ export default function Navbar() {
                 type="button"
                 onClick={clearSearch}
                 className="mr-2 text-slate-400 transition hover:text-slate-700"
+                aria-label="Clear search"
               >
                 <X size={18} />
               </button>
             )}
 
-            {/* Search Suggestions Dropdown */}
+            {/* Search Suggestions */}
             {showSuggestions && searchQuery.trim().length >= 2 && (
-              <div className="absolute left-0 top-full z-100 mt-2 max-h-450px w-full overflow-y-auto rounded-2xl border border-emerald-100 bg-white shadow-xl">
+              <div className="absolute left-0 top-full z-[100] mt-2 max-h-[450px] w-full overflow-y-auto rounded-2xl border border-emerald-100 bg-white shadow-xl">
 
                 {searchLoading ? (
                   <div className="p-5 text-center text-sm text-slate-500">
@@ -490,32 +501,33 @@ export default function Navbar() {
             )}
           </div>
 
-          {/* User Login / Dropdown */}
+          {/* Login / User Dropdown */}
           {user ? (
-            <div className="relative" ref={dropdownRef}>
+            <div className="relative shrink-0" ref={dropdownRef}>
               <button
                 onClick={() => setShowDropdown(!showDropdown)}
-                className="w-10 h-10 rounded-full bg-cyan-600 text-white font-semibold"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-600 text-sm font-semibold text-white transition hover:bg-emerald-700 sm:h-10 sm:w-10"
+                aria-label="User account"
               >
                 {user?.firstName?.charAt(0).toUpperCase()}
               </button>
 
               {showDropdown && (
-                <div className="absolute right-0 top-14 w-64 bg-white rounded-2xl shadow-xl border border-[#D9E8EF] z-50 overflow-hidden">
+                <div className="absolute right-0 top-12 z-[100] w-[min(280px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-emerald-100 bg-white shadow-xl">
 
                   {/* User Information */}
-                  <div className="px-4 py-4 bg-[#F0FAFC] border-b border-[#D9E8EF]">
+                  <div className="border-b border-emerald-100 bg-emerald-50 px-4 py-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-11 h-11 rounded-full bg-[#087F95] text-white flex items-center justify-center text-lg font-semibold">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-lg font-semibold text-white">
                         {user?.firstName?.charAt(0).toUpperCase()}
                       </div>
 
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-[#102A43] truncate">
+                        <p className="truncate text-sm font-semibold text-slate-800">
                           {user?.firstName} {user?.lastName}
                         </p>
 
-                        <p className="text-xs text-[#627D98] truncate">
+                        <p className="truncate text-xs text-slate-500">
                           {user?.email}
                         </p>
                       </div>
@@ -529,15 +541,20 @@ export default function Navbar() {
                         setShowDropdown(false);
                         router.push("/profile");
                       }}
-                      className="flex items-center gap-3 w-full px-3 py-3 rounded-xl text-[#102A43] hover:bg-[#F0FAFC] transition-all duration-200"
+                      className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-slate-800 transition hover:bg-emerald-50"
                     >
-                      <div className="w-9 h-9 rounded-lg bg-[#D7F2F6] flex items-center justify-center">
-                        <UserRound size={18} className="text-[#087F95]" />
+                      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-100">
+                        <UserRound
+                          size={18}
+                          className="text-emerald-700"
+                        />
                       </div>
 
                       <div className="text-left">
-                        <p className="text-sm font-semibold">My Profile</p>
-                        <p className="text-xs text-[#627D98]">
+                        <p className="text-sm font-semibold">
+                          My Profile
+                        </p>
+                        <p className="text-xs text-slate-500">
                           View your account details
                         </p>
                       </div>
@@ -548,15 +565,20 @@ export default function Navbar() {
                         setShowDropdown(false);
                         router.push("/wishlist");
                       }}
-                      className="flex items-center gap-3 w-full px-3 py-3 rounded-xl text-[#102A43] hover:bg-[#F0FAFC] transition-all duration-200"
+                      className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-slate-800 transition hover:bg-emerald-50"
                     >
-                      <div className="w-9 h-9 rounded-lg bg-[#D7F2F6] flex items-center justify-center">
-                        <Heart size={18} className="text-[#087F95]" />
+                      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-100">
+                        <Heart
+                          size={18}
+                          className="text-emerald-700"
+                        />
                       </div>
 
                       <div className="text-left">
-                        <p className="text-sm font-semibold">My Wishlist</p>
-                        <p className="text-xs text-[#627D98]">
+                        <p className="text-sm font-semibold">
+                          My Wishlist
+                        </p>
+                        <p className="text-xs text-slate-500">
                           View your saved products
                         </p>
                       </div>
@@ -564,14 +586,16 @@ export default function Navbar() {
 
                     <button
                       onClick={handleLogout}
-                      className="flex items-center gap-3 w-full px-3 py-3 rounded-xl text-red-600 hover:bg-red-50 transition-all duration-200"
+                      className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-red-600 transition hover:bg-red-50"
                     >
-                      <div className="w-9 h-9 rounded-lg bg-red-50 flex items-center justify-center">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-red-50">
                         <LogOut size={18} />
                       </div>
 
                       <div className="text-left">
-                        <p className="text-sm font-semibold">Logout</p>
+                        <p className="text-sm font-semibold">
+                          Logout
+                        </p>
                         <p className="text-xs text-red-400">
                           Sign out of your account
                         </p>
@@ -587,48 +611,74 @@ export default function Navbar() {
                 dispatch(setShowLogin(true));
                 setShowDropdown(false);
               }}
-              className="flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-emerald-700 hover:shadow-md active:scale-95"
+              className="flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700 active:scale-95 sm:gap-2 sm:px-5 sm:py-3 sm:text-sm"
             >
-              <UserRound size={18} />
-              Login
+              <UserRound size={17} />
+              <span>Login</span>
             </button>
           )}
 
-          {/* Cart - Only for Logged In User */}
+          {/* Cart */}
           {user ? (
             <Link
               href="/cart"
-              className="flex shrink-0 items-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700"
+              className="flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2.5 text-xs font-semibold text-white transition hover:bg-emerald-700 sm:gap-2 sm:px-4 sm:py-3 sm:text-sm"
             >
-              <ShoppingCart size={20} />
-              Cart ({items.length})
+              <ShoppingCart size={19} />
+              <span className="hidden min-[380px]:inline">
+                Cart ({items.length})
+              </span>
+              <span className="min-[380px]:hidden">
+                {items.length}
+              </span>
             </Link>
           ) : (
             <button
               onClick={() => dispatch(setShowLogin(true))}
-              className="flex shrink-0 items-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700"
+              className="flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2.5 text-xs font-semibold text-white transition hover:bg-emerald-700 sm:gap-2 sm:px-4 sm:py-3 sm:text-sm"
             >
-              <ShoppingCart size={20} />
-              Cart
+              <ShoppingCart size={19} />
+              <span>Cart</span>
             </button>
           )}
+
+          {/* Mobile Menu Button */}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-100 text-slate-700 transition hover:bg-emerald-50 md:hidden"
+            aria-label="Toggle navigation menu"
+            aria-expanded={mobileMenuOpen}
+          >
+            {mobileMenuOpen ? (
+              <X size={21} />
+            ) : (
+              <Menu size={21} />
+            )}
+          </button>
+
+          {/* Mobile Delivery Location */}
+          <div className="order-[-1] w-full sm:hidden">
+            <DeliveryLocation />
+          </div>
         </nav>
 
-        {/* Navigation Links */}
-        <div className="border-b border-emerald-100 bg-emerald-50/60">
-          <div className="mx-auto flex max-w-7xl items-center gap-4 overflow-x-auto px-5 md:gap-8 md:px-8">
+        {/* Desktop Navigation Links */}
+        <div className="hidden border-b border-emerald-100 bg-emerald-50/60 md:block">
+          <div className="mx-auto flex max-w-7xl items-center gap-3 px-5 md:gap-5 md:px-8">
+
             <Link
               href="/categories"
-              className="flex shrink-0 items-center gap-2 rounded-xl px-3 py-3 text-sm font-semibold text-slate-800 transition hover:bg-white hover:text-emerald-700"
+              className={getNavLinkClass(pathname.startsWith("/categories"))}
             >
-              <Menu size={20} />
+              <Menu size={19} />
               All Categories
               <ChevronDown size={15} />
             </Link>
 
             <Link
               href="/"
-              className={`shrink-0 border-b-2 px-4 py-4 text-sm font-semibold transition ${
+              className={`border-b-2 px-4 py-4 text-sm font-semibold transition ${
                 pathname === "/"
                   ? "border-emerald-600 text-emerald-700"
                   : "border-transparent text-slate-700 hover:border-emerald-500 hover:text-emerald-700"
@@ -639,7 +689,7 @@ export default function Navbar() {
 
             <Link
               href="/products"
-              className={`shrink-0 border-b-2 px-4 py-4 text-sm font-semibold transition ${
+              className={`border-b-2 px-4 py-4 text-sm font-semibold transition ${
                 pathname.startsWith("/products")
                   ? "border-emerald-600 text-emerald-700"
                   : "border-transparent text-slate-700 hover:border-emerald-500 hover:text-emerald-700"
@@ -649,6 +699,43 @@ export default function Navbar() {
             </Link>
           </div>
         </div>
+
+        {/* Mobile Navigation Menu */}
+        {mobileMenuOpen && (
+          <div className="border-b border-emerald-100 bg-white px-4 py-3 shadow-lg md:hidden">
+            <div className="mx-auto flex max-w-7xl flex-col gap-2">
+
+              <Link
+                href="/"
+                onClick={() => setMobileMenuOpen(false)}
+                className={getNavLinkClass(pathname === "/")}
+              >
+                Home
+              </Link>
+
+              <Link
+                href="/categories"
+                onClick={() => setMobileMenuOpen(false)}
+                className={getNavLinkClass(
+                  pathname.startsWith("/categories")
+                )}
+              >
+                <Menu size={18} />
+                All Categories
+              </Link>
+
+              <Link
+                href="/products"
+                onClick={() => setMobileMenuOpen(false)}
+                className={getNavLinkClass(
+                  pathname.startsWith("/products")
+                )}
+              >
+                All Products
+              </Link>
+            </div>
+          </div>
+        )}
       </header>
     </>
   );
