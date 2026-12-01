@@ -139,6 +139,7 @@ const login = async (req, res) => {
         email:user.email,
         name:user.firstName,
         role: userRole.role.name,
+        phone:user.phone,
         permissions: userRole.role.permissions
       }
     });

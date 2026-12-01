@@ -436,7 +436,8 @@ const customerLogin = async (req, res) => {
     const clientToken = jwt.sign(
       {
         id: user._id,
-        role: userRole.role.name
+        role: userRole.role.name,
+        phone:user.phone
       },
       process.env.JWT_SECRET,
       {
@@ -459,7 +460,8 @@ const customerLogin = async (req, res) => {
         firstName: user.firstName,
         lastName: user.lastName,
         email: user.email,
-        role: userRole.role.name
+        role: userRole.role.name,
+         phone:user.phone
       }
     });
 
